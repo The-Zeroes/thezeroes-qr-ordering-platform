@@ -38,6 +38,7 @@ import type {
   WsEvent,
 } from '../shared/types';
 import { apiRequest, useRestaurantSocket } from '../utils/api';
+import { useAppHomeExit } from '../hooks/useAppHomeExit';
 import { useOwnerActionGuard } from './OwnerActionGuard';
 import { PushToggleButton } from './PushToggleButton';
 import { ThemeSwitch } from './ui/ThemeSwitch';
@@ -87,6 +88,7 @@ export function KitchenDashboard({
   previewStaff = null,
   onSandboxOrderReady,
 }: KitchenDashboardProps) {
+  const { handleHomeExit } = useAppHomeExit(() => onNavigate('/'));
   const [restaurant, setRestaurant] = useState<Restaurant | null>(session.restaurant);
   const [currentUser, setCurrentUser] = useState<StaffUser>(session.user);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -468,7 +470,7 @@ export function KitchenDashboard({
             <button
               type="button"
               onClick={() =>
-                window.history.length > 1 ? window.history.back() : onNavigate('/')
+                window.history.length > 1 ? window.history.back() : handleHomeExit()
               }
               aria-label="Exit kitchen display"
               className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer ios-press ${

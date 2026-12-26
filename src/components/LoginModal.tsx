@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, CheckCircle2, Lock, Mail } from 'lucide-react';
 import { ApiError, apiRequest } from '../utils/api';
-import { isNativeAppShell } from '../utils/appShell';
+import { useAppHomeExit } from '../hooks/useAppHomeExit';
 import type { AuthSession } from '../shared/types';
 import { PasswordInput } from './ui/PasswordInput';
 import { WebAuthnPasskeyPrompt } from './ui/WebAuthnPasskeyPrompt';
@@ -72,6 +72,7 @@ export function LoginModal({
   demoMode = true,
   requirePasskey = false,
 }: LoginModalProps) {
+  const { handleHomeExit, armed: homeExitArmed } = useAppHomeExit(onBack);
   const unlockTokenParam =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('unlockToken')?.trim() || ''
@@ -358,16 +359,14 @@ export function LoginModal({
   return (
     <div className="min-h-screen bg-[#F2F2F7] flex flex-col justify-center px-5 sm:px-6 py-12">
       <div className="max-w-4xl w-full mx-auto">
-        {!isNativeAppShell() && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full bg-white ios-shadow-card text-xs font-semibold text-black hover:bg-white/80 mb-6 cursor-pointer ios-press"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Portal
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleHomeExit}
+          className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full bg-white ios-shadow-card text-xs font-semibold text-black hover:bg-white/80 mb-6 cursor-pointer ios-press"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          {homeExitArmed ? 'Tap again for Portal' : 'Back to Portal'}
+        </button>
 
         <div className={`bg-white rounded-[24px] ios-shadow-card overflow-hidden grid ${demoMode ? 'md:grid-cols-12' : 'max-w-lg mx-auto'}`}>
           <div className={`${demoMode ? 'md:col-span-7' : ''} p-8`}>

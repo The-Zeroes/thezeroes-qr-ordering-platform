@@ -19,7 +19,29 @@ import { TelegramQrScanner } from './components/TelegramQrScanner';
 import { WaiterScreen } from './components/WaiterScreen';
 import type { AuthSession, PlatformConfig, ThemePreference } from './shared/types';
 import { apiRequest } from './utils/api';
-import { isInstalledAppShell } from './utils/appShell';
+import {
+  clearAppHomeBypass,
+  hasAppHomeBypass,
+  hasWebAutoRedirected,
+  isInstalledAppShell,
+  markWebAutoRedirected,
+} from './utils/appShell';
+import { APP_HOME_EXIT_EVENT, useAppHomeExit } from './hooks/useAppHomeExit';
+
+const STAFF_DASHBOARD_PREFIXES = [
+  '/superadmin',
+  '/admin',
+  '/kitchen',
+  '/waiter',
+  '/cashier',
+  '/reports',
+];
+
+function isStaffDashboardPath(path: string): boolean {
+  return STAFF_DASHBOARD_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+}
 import {
   applyThemeClass,
   getContainerTheme,
@@ -150,12 +172,28 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((nextPath: string) => {
+    if (isStaffDashboardPath(nextPath)) {
+      clearAppHomeBypass();
+    }
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
     setPathname(nextPath);
     window.scrollTo({ top: 0 });
   }, []);
+
+  const [homeExitHintVisible, setHomeExitHintVisible] = useState(false);
+  useEffect(() => {
+    const onHint = (evt: Event) => {
+      const custom = evt as CustomEvent<{ visible?: boolean }>;
+      setHomeExitHintVisible(Boolean(custom.detail?.visible));
+    };
+    window.addEventListener(APP_HOME_EXIT_EVENT, onHint);
+    return () => window.removeEventListener(APP_HOME_EXIT_EVENT, onHint);
+  }, []);
+
+  const { handleHomeExit: handlePwScreenHomeExit, armed: pwHomeExitArmed } =
+    useAppHomeExit(() => navigate('/'));
 
   const [verifyNotice, setVerifyNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [resetToken, setResetToken] = useState<string | null>(null);
@@ -452,22 +490,36 @@ export default function App() {
     [],
   );
 
-  // Installed app shells (APK / Desktop / PWA) skip marketing homepage and go straight to dashboard or /login
+  // Installed app shells (APK / Desktop / PWA) skip marketing homepage unless the user explicitly double-tapped back to '/'.
+  // On web, keep it soft: guests are never redirected, and signed-in staff get a one-time redirect per tab session.
   useEffect(() => {
-    if (pathname === '/' && isInstalledAppShell()) {
+    if (pathname !== '/') return;
+    if (isInstalledAppShell()) {
+      if (hasAppHomeBypass()) return;
       if (session) {
         redirectByRole(session);
       } else {
         navigate('/login');
       }
+      return;
+    }
+    if (session && !hasWebAutoRedirected()) {
+      markWebAutoRedirected();
+      redirectByRole(session);
     }
   }, [pathname, session, redirectByRole, navigate]);
 
-  // Logged-in users visiting /login go straight to their dashboard unless ?switch=1
+  // Logged-in users visiting /login go straight to their dashboard unless ?switch=1 (one-time on web)
   useEffect(() => {
     if (pathname === '/login' && session) {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('switch') !== '1') {
+      if (params.get('switch') === '1') return;
+      if (isInstalledAppShell()) {
+        if (!hasAppHomeBypass()) {
+          redirectByRole(session);
+        }
+      } else if (!hasWebAutoRedirected()) {
+        markWebAutoRedirected();
         redirectByRole(session);
       }
     }
@@ -960,7 +1012,11 @@ export default function App() {
         </div>
       )}
 
-      {session?.user.mustChangePassword ? (
+      {Boolean(
+        session?.user.mustChangePassword &&
+          (isStaffDashboardPath(pathname) ||
+            (isInstalledAppShell() && !hasAppHomeBypass())),
+      ) ? (
         <div className="min-h-screen bg-[#F2F2F7] dark:bg-zinc-950 flex items-center justify-center p-4">
           <form
             onSubmit={handleInitialPasswordSubmit}
@@ -1000,6 +1056,13 @@ export default function App() {
             >
               {initialPwBusy ? 'Saving Password...' : 'Save Password & Proceed to Dashboard'}
             </button>
+            <button
+              type="button"
+              onClick={handlePwScreenHomeExit}
+              className="w-full h-9 rounded-full text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              {pwHomeExitArmed ? 'Tap again to go to Homepage' : 'Back to Homepage'}
+            </button>
           </form>
         </div>
       ) : (
@@ -1015,6 +1078,21 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
       )}
+      <AnimatePresence>
+        {homeExitHintVisible && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.16 }}
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-[120] pointer-events-none px-4 py-2 rounded-full bg-black/85 dark:bg-white/95 text-white dark:text-black text-xs font-semibold shadow-lg backdrop-blur-md whitespace-nowrap"
+          >
+            Tap again to go to Homepage
+          </motion.div>
+        )}
+      </AnimatePresence>
       <CookieNoticeBanner onNavigate={navigate} />
       <AppUpdateBanner />
     </>

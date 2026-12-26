@@ -43,6 +43,7 @@ import type {
   WsEvent,
 } from '../shared/types';
 import { apiRequest, useRestaurantSocket } from '../utils/api';
+import { useAppHomeExit } from '../hooks/useAppHomeExit';
 import { useOwnerActionGuard } from './OwnerActionGuard';
 import { playWaiterChime } from '../utils/sound';
 import { IosSheet } from './IosSheet';
@@ -85,6 +86,7 @@ export function WaiterScreen({
   embeddedInSandbox = false,
   previewStaff = null,
 }: WaiterScreenProps) {
+  const { handleHomeExit } = useAppHomeExit(() => onNavigate('/'));
   const [restaurant, setRestaurant] = useState<Restaurant | null>(session.restaurant);
   const [currentUser, setCurrentUser] = useState<StaffUser>(session.user);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -729,7 +731,7 @@ export function WaiterScreen({
             <button
               type="button"
               onClick={() =>
-                window.history.length > 1 ? window.history.back() : onNavigate('/')
+                window.history.length > 1 ? window.history.back() : handleHomeExit()
               }
               aria-label="Back to portal"
               className="w-9 h-9 rounded-full bg-[#767680]/12 hover:bg-[#767680]/20 flex items-center justify-center text-black shrink-0 cursor-pointer ios-press"

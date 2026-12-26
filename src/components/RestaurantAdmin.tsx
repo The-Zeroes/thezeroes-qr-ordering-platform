@@ -83,6 +83,7 @@ import type {
   ZReportSnapshot,
 } from '../shared/types';
 import { ApiError, apiRequest, useRestaurantSocket } from '../utils/api';
+import { useAppHomeExit } from '../hooks/useAppHomeExit';
 import { processImageToDataUrl } from '../utils/imageUpload';
 import { AdminSalesAnalytics } from './AdminSalesAnalytics';
 import { ReservationsPanel } from './ReservationsPanel';
@@ -219,6 +220,7 @@ export function RestaurantAdmin({
   theme,
   onToggleTheme,
 }: RestaurantAdminProps) {
+  const { handleHomeExit, armed: homeExitArmed } = useAppHomeExit(() => onNavigate('/'));
   const [section, setSection] = useState<AdminSection>(() => {
     try {
       const saved = sessionStorage.getItem('tz_tab_admin');
@@ -2647,13 +2649,13 @@ export function RestaurantAdmin({
           section === 'overview' ? (
             <button
               type="button"
-              onClick={() => onNavigate('/')}
+              onClick={handleHomeExit}
               className="h-9 pl-2 pr-3 rounded-full ios-glass-pill flex items-center gap-2 text-xs font-bold text-black cursor-pointer ios-press"
             >
               <span className="w-6 h-6 rounded-full bg-[#007AFF] text-white text-[10px] font-bold flex items-center justify-center">
                 {data.restaurant.logoInitials || 'TZ'}
               </span>
-              <span>Home</span>
+              <span>{homeExitArmed ? 'Tap again' : 'Home'}</span>
             </button>
           ) : (
             <button
@@ -2715,8 +2717,8 @@ export function RestaurantAdmin({
           <div className="flex items-center gap-2 xl:gap-3 min-w-0 shrink overflow-hidden">
             <button
               type="button"
-              onClick={() => onNavigate('/')}
-              aria-label="Back to portal"
+              onClick={handleHomeExit}
+              aria-label={homeExitArmed ? 'Tap again to go to portal' : 'Back to portal'}
               className="w-9 h-9 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-black cursor-pointer shrink-0 ios-press"
             >
               <Home className="w-4 h-4" />

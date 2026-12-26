@@ -51,6 +51,7 @@ import type {
   ThemePreference,
 } from '../shared/types';
 import { ApiError, apiRequest } from '../utils/api';
+import { useAppHomeExit } from '../hooks/useAppHomeExit';
 import { IosSheet } from './IosSheet';
 import { CountBubble } from './ui/CountBubble';
 import { KpiCard } from './ui/KpiCard';
@@ -139,6 +140,7 @@ export function SuperAdminConsole({
   onToggleTheme,
 }: SuperAdminConsoleProps) {
   const isCoSuper = Boolean(session.user.isCoSuperAdmin);
+  const { handleHomeExit, armed: homeExitArmed } = useAppHomeExit(() => onNavigate('/'));
   const [data, setData] = useState<SuperOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'tenants' | 'requests' | 'analytics' | 'admins' | 'notifications' | 'backups' | 'logs' | 'legal'>(() => {
@@ -1613,8 +1615,8 @@ export function SuperAdminConsole({
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => onNavigate('/')}
-            aria-label="Back to portal"
+            onClick={handleHomeExit}
+            aria-label={homeExitArmed ? 'Tap again to go to portal' : 'Back to portal'}
             className="w-9 h-9 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-black cursor-pointer ios-press shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />

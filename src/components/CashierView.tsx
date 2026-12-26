@@ -50,6 +50,7 @@ import type {
   ZReportSnapshot,
 } from '../shared/types';
 import { apiRequest, useRestaurantSocket } from '../utils/api';
+import { useAppHomeExit } from '../hooks/useAppHomeExit';
 import { printThermalDocument } from '../utils/thermalPrinter';
 import { IosSheet } from './IosSheet';
 import { CounterQuickOrder } from './CounterQuickOrder';
@@ -98,6 +99,7 @@ export function CashierView({
   theme = 'light',
   onToggleTheme,
 }: CashierViewProps) {
+  const { handleHomeExit } = useAppHomeExit(() => onNavigate('/'));
   const [restaurant, setRestaurant] = useState<Restaurant | null>(session.restaurant);
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -542,7 +544,11 @@ export function CashierView({
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => onNavigate(session.user.role === 'restaurant_owner' ? '/admin' : '/')}
+            onClick={() =>
+              session.user.role === 'restaurant_owner'
+                ? onNavigate('/admin')
+                : handleHomeExit()
+            }
             aria-label="Back"
             className="w-9 h-9 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-black cursor-pointer ios-press shrink-0"
           >
