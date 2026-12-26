@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, RefreshCw, X } from 'lucide-react';
-import { LATEST_DOWNLOAD_URLS } from '../shared/downloads';
+import { fetchLatestReleaseManifest } from '../shared/downloads';
 import { apiRequest } from '../utils/api';
 import { getNativeDownloadPlatform, isNativeAppShell } from '../utils/appShell';
 
@@ -18,8 +18,11 @@ function compareSemVer(a: string, b: string): number {
 }
 
 /**
- * Global non-blocking update notification toast/banner for Web, PWA, and future
- * mobile/desktop app shells. Never exposes raw SemVer X.Y.Z numbers to guests/clients.
+ * Global non-blocking update notification toast/banner.
+ * - Web / PWA: checks /api/public/platform-status & SW updates so the website
+ *   updates immediately even if a native CI build fails.
+ * - Native app shells (APK / Desktop): ONLY shows the Download button once
+ *   Cloudflare R2's latest.json reports a newer version with a ready asset URL.
  */
 export function AppUpdateBanner() {
   const [updateReady, setUpdateReady] = useState(false);
@@ -28,10 +31,36 @@ export function AppUpdateBanner() {
   const [reloading, setReloading] = useState(false);
   const nativePlatform = getNativeDownloadPlatform();
   const isNative = isNativeAppShell();
-  const nativeDownloadUrl = nativePlatform ? LATEST_DOWNLOAD_URLS[nativePlatform] : null;
+  const [nativeDownloadUrl, setNativeDownloadUrl] = useState<string | null>(null);
+
+  const isVersionDismissed = (nextVer: string) => {
+    try {
+      const acked = sessionStorage.getItem(DISMISSED_VER_KEY);
+      return Boolean(acked && compareSemVer(nextVer, acked) <= 0);
+    } catch {
+      return false;
+    }
+  };
 
   const checkForUpdate = useCallback(async () => {
     try {
+      if (isNative && nativePlatform) {
+        // Native apps wait for R2 latest.json (written only after GH Actions finishes & uploads)
+        const manifest = await fetchLatestReleaseManifest();
+        const r2Ver = manifest?.version?.trim() || '';
+        const assetUrl = manifest?.downloads?.[nativePlatform] || '';
+        if (r2Ver && assetUrl && compareSemVer(r2Ver, CLIENT_VERSION) > 0) {
+          if (isVersionDismissed(r2Ver)) return;
+          setNativeDownloadUrl(assetUrl);
+          setTargetVersion(r2Ver);
+          setUpdateReady(true);
+        } else {
+          setUpdateReady(false);
+        }
+        return;
+      }
+
+      // Web / PWA updates independently from native builds
       const status = await apiRequest<{
         appVersion?: string;
         lastNotifiedVersion?: string | null;
@@ -43,16 +72,7 @@ export function AppUpdateBanner() {
         notifiedVer && compareSemVer(notifiedVer, CLIENT_VERSION) > 0 ? notifiedVer : '';
       const nextVer = newerServer || newerNotified;
       if (nextVer) {
-        const acked = (() => {
-          try {
-            return sessionStorage.getItem(DISMISSED_VER_KEY);
-          } catch {
-            return null;
-          }
-        })();
-        if (acked && compareSemVer(nextVer, acked) <= 0) {
-          return;
-        }
+        if (isVersionDismissed(nextVer)) return;
         setTargetVersion(nextVer);
         setUpdateReady(true);
       } else {
@@ -61,7 +81,7 @@ export function AppUpdateBanner() {
     } catch {
       // Ignore offline / transient errors
     }
-  }, []);
+  }, [isNative, nativePlatform]);
 
   useEffect(() => {
     void checkForUpdate();
@@ -73,19 +93,21 @@ export function AppUpdateBanner() {
     const onFocus = () => void checkForUpdate();
     window.addEventListener('focus', onFocus);
 
-    const onSwControllerChange = () => setUpdateReady(true);
-    if ('serviceWorker' in navigator) {
+    const onSwControllerChange = () => {
+      if (!isNative) setUpdateReady(true);
+    };
+    if (!isNative && 'serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('controllerchange', onSwControllerChange);
     }
 
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
-      if ('serviceWorker' in navigator) {
+      if (!isNative && 'serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('controllerchange', onSwControllerChange);
       }
     };
-  }, [checkForUpdate]);
+  }, [checkForUpdate, isNative]);
 
   const handleReload = async () => {
     setReloading(true);

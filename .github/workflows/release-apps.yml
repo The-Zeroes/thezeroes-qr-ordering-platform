@@ -109,33 +109,44 @@ jobs:
           fi
           ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
           WIN_FILE=$(ls release-assets/*.exe 2>/dev/null | head -n 1 || true)
           MAC_FILE=$(ls release-assets/*.dmg 2>/dev/null | head -n 1 || true)
           APK_FILE=$(ls release-assets/*.apk 2>/dev/null | head -n 1 || true)
+          BASE="${R2_PUBLIC_URL%/}"
+
+          WIN_URL="${BASE}/latest/TheZeroes-Windows.exe"
+          MAC_URL="${BASE}/latest/TheZeroes-macOS.dmg"
+          APK_URL="${BASE}/latest/TheZeroes-Android.apk"
 
           if [ -n "$WIN_FILE" ]; then
-            aws s3 cp "$WIN_FILE" "s3://${R2_BUCKET_NAME}/${TAG}/$(basename "$WIN_FILE")" --endpoint-url "$ENDPOINT" --cache-control "public, max-age=31536000, immutable"
-            aws s3 cp "$WIN_FILE" "s3://${R2_BUCKET_NAME}/latest/TheZeroes-Windows.exe" --endpoint-url "$ENDPOINT" --cache-control "no-cache"
+            WIN_NAME="TheZeroes-Windows-v${VER}.exe"
+            aws s3 cp "$WIN_FILE" "s3://${R2_BUCKET_NAME}/${TAG}/${WIN_NAME}" --endpoint-url "$ENDPOINT" --cache-control "public, max-age=31536000, immutable" --content-disposition "attachment; filename=\"${WIN_NAME}\""
+            aws s3 cp "$WIN_FILE" "s3://${R2_BUCKET_NAME}/latest/TheZeroes-Windows.exe" --endpoint-url "$ENDPOINT" --cache-control "no-cache" --content-disposition "attachment; filename=\"${WIN_NAME}\""
+            WIN_URL="${BASE}/${TAG}/${WIN_NAME}"
           fi
           if [ -n "$MAC_FILE" ]; then
-            aws s3 cp "$MAC_FILE" "s3://${R2_BUCKET_NAME}/${TAG}/$(basename "$MAC_FILE")" --endpoint-url "$ENDPOINT" --cache-control "public, max-age=31536000, immutable"
-            aws s3 cp "$MAC_FILE" "s3://${R2_BUCKET_NAME}/latest/TheZeroes-macOS.dmg" --endpoint-url "$ENDPOINT" --cache-control "no-cache"
+            MAC_NAME="TheZeroes-macOS-v${VER}.dmg"
+            aws s3 cp "$MAC_FILE" "s3://${R2_BUCKET_NAME}/${TAG}/${MAC_NAME}" --endpoint-url "$ENDPOINT" --cache-control "public, max-age=31536000, immutable" --content-disposition "attachment; filename=\"${MAC_NAME}\""
+            aws s3 cp "$MAC_FILE" "s3://${R2_BUCKET_NAME}/latest/TheZeroes-macOS.dmg" --endpoint-url "$ENDPOINT" --cache-control "no-cache" --content-disposition "attachment; filename=\"${MAC_NAME}\""
+            MAC_URL="${BASE}/${TAG}/${MAC_NAME}"
           fi
           if [ -n "$APK_FILE" ]; then
-            aws s3 cp "$APK_FILE" "s3://${R2_BUCKET_NAME}/${TAG}/$(basename "$APK_FILE")" --endpoint-url "$ENDPOINT" --cache-control "public, max-age=31536000, immutable"
-            aws s3 cp "$APK_FILE" "s3://${R2_BUCKET_NAME}/latest/TheZeroes-Android.apk" --endpoint-url "$ENDPOINT" --cache-control "no-cache"
+            APK_NAME="TheZeroes-v${VER}.apk"
+            aws s3 cp "$APK_FILE" "s3://${R2_BUCKET_NAME}/${TAG}/${APK_NAME}" --endpoint-url "$ENDPOINT" --cache-control "public, max-age=31536000, immutable" --content-disposition "attachment; filename=\"${APK_NAME}\""
+            aws s3 cp "$APK_FILE" "s3://${R2_BUCKET_NAME}/latest/TheZeroes-Android.apk" --endpoint-url "$ENDPOINT" --cache-control "no-cache" --content-disposition "attachment; filename=\"${APK_NAME}\""
+            APK_URL="${BASE}/${TAG}/${APK_NAME}"
           fi
 
-          BASE="${R2_PUBLIC_URL%/}"
           cat > release-assets/latest.json <<EOF
           {
-            "version": "${TAG#v}",
+            "version": "${VER}",
             "tag": "${TAG}",
             "releasedAt": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
             "downloads": {
-              "windows": "${BASE}/latest/TheZeroes-Windows.exe",
-              "macos": "${BASE}/latest/TheZeroes-macOS.dmg",
-              "android": "${BASE}/latest/TheZeroes-Android.apk"
+              "windows": "${WIN_URL}",
+              "macos": "${MAC_URL}",
+              "android": "${APK_URL}"
             }
           }
           EOF
