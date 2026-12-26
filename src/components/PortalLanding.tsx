@@ -22,6 +22,7 @@ import {
 import type { AuthSession, PlatformConfig, ServiceLocationType, ServiceMode } from '../shared/types';
 import { apiRequest } from '../utils/api';
 import { CustomDropdown } from './ui/CustomDropdown';
+import { LATEST_DOWNLOAD_URLS } from '../shared/downloads';
 import { CountBubble } from './ui/CountBubble';
 import { UniversalProfileMenu } from './ui/UniversalProfileMenu';
 import { ProductionLanding } from './marketing/ProductionLanding';
@@ -722,17 +723,17 @@ export function PortalLanding({
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <a
-                href="https://github.com/chemitha/thezeroes-qr-ordering-platform/releases/latest"
+                href={LATEST_DOWNLOAD_URLS.windows}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-11 px-5 rounded-full bg-black hover:bg-black/85 text-white text-xs font-bold inline-flex items-center gap-2 ios-press"
               >
                 <Laptop className="w-4 h-4" />
-                <span>Desktop POS (Windows / Mac)</span>
+                <span>Desktop POS (Windows)</span>
                 <Download className="w-3.5 h-3.5 opacity-80" />
               </a>
               <a
-                href="https://github.com/chemitha/thezeroes-qr-ordering-platform/releases/latest"
+                href={LATEST_DOWNLOAD_URLS.android}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-11 px-5 rounded-full bg-white hover:bg-[#E5E5EA] border border-black/10 text-black text-xs font-bold inline-flex items-center gap-2 ios-press"

@@ -19,6 +19,7 @@ import { TelegramQrScanner } from './components/TelegramQrScanner';
 import { WaiterScreen } from './components/WaiterScreen';
 import type { AuthSession, PlatformConfig, ThemePreference } from './shared/types';
 import { apiRequest } from './utils/api';
+import { isInstalledAppShell } from './utils/appShell';
 import {
   applyThemeClass,
   getContainerTheme,
@@ -450,6 +451,35 @@ export default function App() {
     },
     [],
   );
+
+  // Installed app shells (APK / Desktop / PWA) skip marketing homepage and go straight to dashboard or /login
+  useEffect(() => {
+    if (pathname === '/' && isInstalledAppShell()) {
+      if (session) {
+        redirectByRole(session);
+      } else {
+        navigate('/login');
+      }
+    }
+  }, [pathname, session, redirectByRole, navigate]);
+
+  // Logged-in users visiting /login go straight to their dashboard unless ?switch=1
+  useEffect(() => {
+    if (pathname === '/login' && session) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('switch') !== '1') {
+        redirectByRole(session);
+      }
+    }
+  }, [pathname, session, redirectByRole]);
+
+  // Keep mobile status bar color synced with active theme so clock/signal/battery stay readable
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#050508' : '#F2F2F7');
+    }
+  }, [theme]);
 
   const handleLogout = useCallback(() => {
     setSession(null);

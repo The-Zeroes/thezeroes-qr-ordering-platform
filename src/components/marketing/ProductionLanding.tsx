@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
+import { LATEST_DOWNLOAD_URLS } from '../../shared/downloads';
 import type { AuthSession, PlatformConfig } from '../../shared/types';
 import { IosSheet } from '../IosSheet';
 import BlurText from '../reactbits/BlurText';
@@ -32,7 +33,11 @@ interface ProductionLandingProps {
   onLogout: () => void;
 }
 
-const RELEASES_URL = 'https://github.com/chemitha/thezeroes-qr-ordering-platform/releases/latest';
+const RELEASE_LINKS = {
+  windows: LATEST_DOWNLOAD_URLS.windows,
+  macos: LATEST_DOWNLOAD_URLS.macos,
+  android: LATEST_DOWNLOAD_URLS.android,
+};
 
 const COPY = {
   en: {
@@ -1033,15 +1038,15 @@ export function ProductionLanding({
                     </div>
                     <div className="mt-6 flex flex-wrap justify-center gap-2">
                       {[
-                        { label: 'Windows Hub', icon: Laptop, cls: '' },
-                        { label: 'macOS Hub', icon: Laptop, cls: '' },
-                        { label: 'Android KDS', icon: Smartphone, cls: 'text-emerald-500' },
+                        { label: 'Windows Hub', icon: Laptop, cls: '', href: RELEASE_LINKS.windows },
+                        { label: 'macOS Hub', icon: Laptop, cls: '', href: RELEASE_LINKS.macos },
+                        { label: 'Android KDS', icon: Smartphone, cls: 'text-emerald-500', href: RELEASE_LINKS.android },
                       ].map((b) => {
                         const BIcon = b.icon;
                         return (
                           <a
                             key={b.label}
-                            href={RELEASES_URL}
+                            href={b.href}
                             target="_blank"
                             rel="noopener noreferrer"
                             className={`min-h-[38px] px-3 rounded-[8px] border text-[11px] inline-flex items-center gap-1.5 transition-colors ${
@@ -1284,13 +1289,13 @@ export function ProductionLanding({
           </div>
           <div className="p-5 space-y-3 safe-bottom">
             {[
-              { name: 'Windows Hub (.exe)', note: 'Counter spooler for ESC/POS LAN printers and shift close.' },
-              { name: 'macOS Hub (.dmg)', note: 'Equal LAN spooler & floor console for Mac stations.' },
-              { name: 'Android KDS (.apk)', note: 'Station screen & handheld PIN runner over local Wi-Fi.' },
+              { name: 'Windows Hub (.exe)', note: 'Counter spooler for ESC/POS LAN printers and shift close.', href: RELEASE_LINKS.windows },
+              { name: 'macOS Hub (.dmg)', note: 'Equal LAN spooler & floor console for Mac stations.', href: RELEASE_LINKS.macos },
+              { name: 'Android KDS (.apk)', note: 'Station screen & handheld PIN runner over local Wi-Fi.', href: RELEASE_LINKS.android },
             ].map((b) => (
               <a
                 key={b.name}
-                href={RELEASES_URL}
+                href={b.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`block rounded-xl border p-3.5 transition-colors ${

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, X } from 'lucide-react';
+import { Download, RefreshCw, X } from 'lucide-react';
+import { LATEST_DOWNLOAD_URLS } from '../shared/downloads';
 import { apiRequest } from '../utils/api';
+import { getNativeDownloadPlatform, isNativeAppShell } from '../utils/appShell';
 
 const CLIENT_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.7.0';
 const DISMISSED_VER_KEY = 'tz_dismissed_update_ver';
@@ -24,6 +26,9 @@ export function AppUpdateBanner() {
   const [targetVersion, setTargetVersion] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const nativePlatform = getNativeDownloadPlatform();
+  const isNative = isNativeAppShell();
+  const nativeDownloadUrl = nativePlatform ? LATEST_DOWNLOAD_URLS[nativePlatform] : null;
 
   const checkForUpdate = useCallback(async () => {
     try {
@@ -112,19 +117,33 @@ export function AppUpdateBanner() {
       <div className="min-w-0">
         <div className="text-xs font-bold text-white truncate">New update available</div>
         <div className="text-[11px] text-white/70 truncate">
-          Refresh to load the latest improvements.
+          {isNative && nativeDownloadUrl
+            ? 'Download the latest app build to get new features.'
+            : 'Refresh to load the latest improvements.'}
         </div>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          disabled={reloading}
-          onClick={() => void handleReload()}
-          className="h-8 px-3 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-        >
-          <RefreshCw className={`w-3 h-3 ${reloading ? 'animate-spin' : ''}`} />
-          <span>{reloading ? 'Updating...' : 'Update'}</span>
-        </button>
+        {isNative && nativeDownloadUrl ? (
+          <a
+            href={nativeDownloadUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="h-8 px-3 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3 h-3" />
+            <span>Download</span>
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled={reloading}
+            onClick={() => void handleReload()}
+            className="h-8 px-3 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3 h-3 ${reloading ? 'animate-spin' : ''}`} />
+            <span>{reloading ? 'Updating...' : 'Update'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
