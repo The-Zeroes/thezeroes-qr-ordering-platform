@@ -143,6 +143,7 @@ jobs:
             "version": "${VER}",
             "tag": "${TAG}",
             "releasedAt": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+            "critical": false,
             "downloads": {
               "windows": "${WIN_URL}",
               "macos": "${MAC_URL}",

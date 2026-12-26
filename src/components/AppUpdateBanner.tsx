@@ -17,12 +17,19 @@ function compareSemVer(a: string, b: string): number {
   return 0;
 }
 
+function isPatchOnlyVersion(currentVer: string, targetVer: string): boolean {
+  const [curX, curY] = currentVer.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const [tgtX, tgtY] = targetVer.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  return tgtX === curX && tgtY === curY;
+}
+
 /**
  * Global non-blocking update notification toast/banner.
  * - Web / PWA: checks /api/public/platform-status & SW updates so the website
  *   updates immediately even if a native CI build fails.
  * - Native app shells (APK / Desktop): ONLY shows the Download button once
- *   Cloudflare R2's latest.json reports a newer version with a ready asset URL.
+ *   Cloudflare R2's latest.json reports a newer X/Y release (or a critical Z patch)
+ *   with a ready asset URL.
  */
 export function AppUpdateBanner() {
   const [updateReady, setUpdateReady] = useState(false);
@@ -49,7 +56,12 @@ export function AppUpdateBanner() {
         const manifest = await fetchLatestReleaseManifest();
         const r2Ver = manifest?.version?.trim() || '';
         const assetUrl = manifest?.downloads?.[nativePlatform] || '';
-        if (r2Ver && assetUrl && compareSemVer(r2Ver, CLIENT_VERSION) > 0) {
+        const isPatchOnly = Boolean(r2Ver && isPatchOnlyVersion(CLIENT_VERSION, r2Ver));
+        const shouldNotifyNative =
+          Boolean(r2Ver && assetUrl && compareSemVer(r2Ver, CLIENT_VERSION) > 0) &&
+          (!isPatchOnly || Boolean(manifest?.critical));
+
+        if (shouldNotifyNative) {
           if (isVersionDismissed(r2Ver)) return;
           setNativeDownloadUrl(assetUrl);
           setTargetVersion(r2Ver);
@@ -128,6 +140,8 @@ export function AppUpdateBanner() {
     }
   };
 
+  const isPatchOnly = Boolean(targetVersion && isPatchOnlyVersion(CLIENT_VERSION, targetVersion));
+
   if (!updateReady || dismissed) return null;
 
   return (
@@ -137,10 +151,16 @@ export function AppUpdateBanner() {
       className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[80] w-[calc(100%-2rem)] max-w-md rounded-2xl bg-[#1C1C1E] text-white border border-white/15 shadow-2xl px-4 py-3 flex items-center justify-between gap-3 no-print"
     >
       <div className="min-w-0">
-        <div className="text-xs font-bold text-white truncate">New update available</div>
+        <div className="text-xs font-bold text-white truncate">
+          {isNative && targetVersion
+            ? `Update ready · v${targetVersion.replace(/^v/i, '')}`
+            : 'New update available'}
+        </div>
         <div className="text-[11px] text-white/70 truncate">
           {isNative && nativeDownloadUrl
-            ? 'Download the latest app build to get new features.'
+            ? isPatchOnly
+              ? `Critical fix (you're on v${CLIENT_VERSION.replace(/^v/i, '')}).`
+              : `New features (you're on v${CLIENT_VERSION.replace(/^v/i, '')}).`
             : 'Refresh to load the latest improvements.'}
         </div>
       </div>

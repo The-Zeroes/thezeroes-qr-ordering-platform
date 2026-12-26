@@ -21,6 +21,7 @@ export interface ReleaseManifest {
   version: string;
   tag: string;
   releasedAt?: string;
+  critical?: boolean;
   downloads: Partial<DownloadUrls>;
 }
 
@@ -42,6 +43,7 @@ export async function fetchLatestReleaseManifest(): Promise<ReleaseManifest | nu
       version: json.version.trim(),
       tag: typeof json.tag === 'string' ? json.tag.trim() : `v${json.version.trim()}`,
       releasedAt: typeof json.releasedAt === 'string' ? json.releasedAt : undefined,
+      critical: Boolean(json.critical),
       downloads: json.downloads,
     };
   } catch {
