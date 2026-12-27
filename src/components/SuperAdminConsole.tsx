@@ -50,6 +50,8 @@ import type {
   SuperAdminNotification,
   ThemePreference,
 } from '../shared/types';
+import { LATEST_DOWNLOAD_URLS } from '../shared/downloads';
+import { getNativeDownloadPlatform, isNativeAppShell } from '../utils/appShell';
 import { ApiError, apiRequest } from '../utils/api';
 import { useAppHomeExit } from '../hooks/useAppHomeExit';
 import { IosSheet } from './IosSheet';
@@ -270,6 +272,7 @@ export function SuperAdminConsole({
   });
   const [bizBusy, setBizBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [appUpdateSheetOpen, setAppUpdateSheetOpen] = useState(false);
   const [convertingRequestId, setConvertingRequestId] = useState<string | null>(null);
   const [shopRequestFilter, setShopRequestFilter] = useState<'all' | 'pending' | 'denied' | 'converted'>('pending');
   const [selectedShopRequest, setSelectedShopRequest] = useState<ShopRequest | null>(null);
@@ -1788,30 +1791,30 @@ export function SuperAdminConsole({
           </div>
         )}
 
-        {/* Platform Version & App Update Broadcast Bar */}
-        <div className="bg-white border border-black/8 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-full bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4" />
+        {/* Compact Platform Version & App Update Bar */}
+        <div className="bg-white border border-black/8 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-full bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0">
+              <Sparkles className="w-3.5 h-3.5" />
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-black flex items-center gap-2 flex-wrap">
-                <span>Platform Build v{currentAppVersion}</span>
-                {lastNotifiedVersion && (
-                  <span className="text-[11px] font-medium text-[#3C3C43]/70">
-                    &middot; Last Notified: v{lastNotifiedVersion}
-                  </span>
-                )}
+              <div className="text-[11px] sm:text-xs font-bold text-black flex items-center gap-1.5 flex-wrap">
+                <span className="whitespace-nowrap">Build v{currentAppVersion}</span>
                 {clientBehindServer && (
-                  <span className="text-[11px] font-medium text-[#FF9500]">
-                    &middot; This app: v{clientAppVersion}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAppUpdateSheetOpen(true)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF9500]/15 hover:bg-[#FF9500]/25 text-[#B26A00] dark:text-[#FF9F0A] text-[10px] font-bold cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    This app: v{clientAppVersion}
+                  </button>
                 )}
               </div>
-              <div className="text-[11px] text-[#3C3C43]/65 truncate">
+              <div className="hidden sm:block text-[11px] text-[#3C3C43]/65 truncate">
+                {lastNotifiedVersion ? `Last notified v${lastNotifiedVersion} · ` : ''}
                 {hasUnnotifiedVersion
-                  ? 'New build detected: notify connected Web, Desktop & Mobile users to refresh.'
-                  : 'All users have been notified for this version.'}
+                  ? 'New build detected: notify connected users.'
+                  : 'All users notified.'}
               </div>
             </div>
           </div>
@@ -1819,7 +1822,7 @@ export function SuperAdminConsole({
             type="button"
             disabled={!hasUnnotifiedVersion || notifyUpdateBusy}
             onClick={() => void handleBroadcastUpdate()}
-            className={`h-9 px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
               hasUnnotifiedVersion
                 ? 'bg-[#007AFF] hover:bg-[#0066D6] text-white cursor-pointer ios-press'
                 : 'bg-[#F2F2F7] text-[#3C3C43]/60 cursor-not-allowed'
@@ -1828,12 +1831,12 @@ export function SuperAdminConsole({
             {notifyUpdateBusy ? (
               <ButtonSpinner />
             ) : (
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <Sparkles className="w-3 h-3 shrink-0" />
             )}
             <span>
               {hasUnnotifiedVersion
-                ? `Notify Update v${currentAppVersion}`
-                : `v${currentAppVersion} Notified ✓`}
+                ? `Notify v${currentAppVersion}`
+                : 'Notified ✓'}
             </span>
           </button>
         </div>
@@ -4574,6 +4577,98 @@ export function SuperAdminConsole({
             </div>
           );
         })()}
+      </IosSheet>
+
+      {/* This App Update Sheet */}
+      <IosSheet
+        open={appUpdateSheetOpen}
+        onClose={() => setAppUpdateSheetOpen(false)}
+        ariaLabel="Update this app"
+        maxWidthClass="sm:max-w-sm"
+        dark={theme === 'dark'}
+      >
+        <div className="p-5 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-[#FF9500]">
+                App Update Available
+              </p>
+              <h3 className={`text-base font-bold mt-0.5 ${theme === 'dark' ? 'text-white' : 'text-black'}`}>
+                Update to v{currentAppVersion}
+              </h3>
+            </div>
+            <button
+              type="button"
+              aria-label="Close update sheet"
+              onClick={() => setAppUpdateSheetOpen(false)}
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-white/10 text-zinc-300 hover:bg-white/15'
+                  : 'bg-[#F2F2F7] text-[#3C3C43] hover:bg-[#E5E5EA]'
+              }`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className={`rounded-xl p-3 ${theme === 'dark' ? 'bg-white/6' : 'bg-[#F2F2F7]'}`}>
+              <div className={`text-[10px] uppercase font-semibold ${theme === 'dark' ? 'text-zinc-400' : 'text-[#3C3C43]/60'}`}>
+                This App
+              </div>
+              <div className={`font-mono font-bold mt-0.5 ${theme === 'dark' ? 'text-white' : 'text-black'}`}>
+                v{clientAppVersion}
+              </div>
+            </div>
+            <div className={`rounded-xl p-3 ${theme === 'dark' ? 'bg-[#007AFF]/15' : 'bg-[#007AFF]/10'}`}>
+              <div className="text-[10px] uppercase font-semibold text-[#007AFF]">
+                Latest Build
+              </div>
+              <div className={`font-mono font-bold mt-0.5 ${theme === 'dark' ? 'text-white' : 'text-black'}`}>
+                v{currentAppVersion}
+              </div>
+            </div>
+          </div>
+
+          <p className={`text-xs leading-relaxed ${theme === 'dark' ? 'text-zinc-300' : 'text-[#3C3C43]'}`}>
+            {isNativeAppShell()
+              ? 'Routine patch updates are hidden from pop-up toasts. Download the latest installer below to update this device.'
+              : 'Refresh to load the latest web build immediately.'}
+          </p>
+
+          <div className="flex items-center gap-2 pt-1">
+            {isNativeAppShell() ? (
+              <a
+                href={LATEST_DOWNLOAD_URLS[getNativeDownloadPlatform() ?? 'android']}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 h-10 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Update App</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="flex-1 h-10 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold cursor-pointer"
+              >
+                Update Now
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setAppUpdateSheetOpen(false)}
+              className={`h-10 px-4 rounded-full text-xs font-semibold cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-white/10 text-zinc-200 hover:bg-white/15'
+                  : 'bg-[#F2F2F7] text-[#3C3C43] hover:bg-[#E5E5EA]'
+              }`}
+            >
+              Later
+            </button>
+          </div>
+        </div>
       </IosSheet>
 
       {/* Mobile Bottom Navigation Bar */}
