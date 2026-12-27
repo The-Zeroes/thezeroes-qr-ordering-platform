@@ -9942,6 +9942,7 @@ ${compactItems}`;
         .map(toPublicUser);
 
       res.json({
+        serverAppVersion: APP_VERSION,
         restaurants,
         coSuperAdmins,
         errorLogs: db.errorLogs.slice(0, 50),

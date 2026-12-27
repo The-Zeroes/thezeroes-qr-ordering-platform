@@ -81,6 +81,7 @@ interface SuperRestaurantRow extends Restaurant {
 }
 
 interface SuperOverviewResponse {
+  serverAppVersion?: string;
   restaurants: SuperRestaurantRow[];
   coSuperAdmins?: StaffUser[];
   errorLogs: ErrorLogEntry[];
@@ -196,9 +197,25 @@ export function SuperAdminConsole({
   }, [tab]);
   const [demoSheetOpen, setDemoSheetOpen] = useState(false);
   const [notifyUpdateBusy, setNotifyUpdateBusy] = useState(false);
-  const currentAppVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.7.0';
+  const clientAppVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.7.0';
+  const currentAppVersion = data?.serverAppVersion?.trim() || clientAppVersion;
   const lastNotifiedVersion = data?.platformConfig?.lastNotifiedVersion ?? '';
-  const hasUnnotifiedVersion = Boolean(currentAppVersion && currentAppVersion !== lastNotifiedVersion);
+  const compareSemVer = (a: string, b: string): number => {
+    const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = b.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  };
+  const hasUnnotifiedVersion = Boolean(
+    currentAppVersion &&
+      (!lastNotifiedVersion || compareSemVer(currentAppVersion, lastNotifiedVersion) > 0),
+  );
+  const clientBehindServer = Boolean(
+    data?.serverAppVersion && compareSemVer(data.serverAppVersion, clientAppVersion) > 0,
+  );
 
   const handleBroadcastUpdate = async () => {
     if (notifyUpdateBusy || !hasUnnotifiedVersion) return;
@@ -1783,6 +1800,11 @@ export function SuperAdminConsole({
                 {lastNotifiedVersion && (
                   <span className="text-[11px] font-medium text-[#3C3C43]/70">
                     &middot; Last Notified: v{lastNotifiedVersion}
+                  </span>
+                )}
+                {clientBehindServer && (
+                  <span className="text-[11px] font-medium text-[#FF9500]">
+                    &middot; This app: v{clientAppVersion}
                   </span>
                 )}
               </div>
