@@ -469,10 +469,12 @@ export function AdminSandboxPreview({
     applyThemeClass(currentTabTheme);
   }, [currentTabTheme]);
 
-  // Restore outer app theme when leaving Sandbox
+  // Restore outer app theme after leaving Sandbox (microtask runs after child unmounts)
   useEffect(() => {
+    const outerTheme = theme;
     return () => {
-      applyThemeClass(theme);
+      applyThemeClass(outerTheme);
+      queueMicrotask(() => applyThemeClass(outerTheme));
     };
   }, [theme]);
 
@@ -1071,11 +1073,11 @@ export function AdminSandboxPreview({
       >
         <div className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#007AFF] text-white text-[10px] font-extrabold uppercase tracking-wider">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#007AFF] text-white text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap shrink-0">
                 Sandbox Mode
               </span>
-              <h2 className="text-base font-bold text-black">Test Safely Before Going Live</h2>
+              <h2 className="text-sm sm:text-base font-bold text-black leading-tight">Test Safely Before Going Live</h2>
             </div>
             <button
               type="button"
