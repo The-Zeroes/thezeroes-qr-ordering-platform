@@ -228,7 +228,7 @@ function GlowGlareCard({
     el.style.setProperty('--glare-y', y);
   };
 
-  const defaultBg = isDark ? 'bg-[#0b0d14]' : 'bg-white';
+  const defaultBg = isDark ? 'bg-[#0b0d14]' : 'bg-white keep-white';
   const inner = innerClassName || defaultBg;
 
   if (onClick) {
@@ -516,7 +516,7 @@ export function ProductionLanding({
                 className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] uppercase tracking-[0.14em] whitespace-nowrap mb-5 ${
                   isDark
                     ? 'bg-white/[0.06] border-white/15 text-zinc-200'
-                    : 'bg-white border-black/10 text-zinc-700 shadow-xs'
+                    : 'bg-white keep-white border-black/10 text-zinc-700 shadow-xs'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
@@ -573,7 +573,7 @@ export function ProductionLanding({
                   className={`min-h-[42px] px-4.5 py-2 rounded-[8px] border text-xs sm:text-sm font-medium transition-colors cursor-pointer ios-press ${
                     isDark
                       ? 'bg-[#0b0d14]/90 hover:bg-[#121624] border-white/15 text-zinc-200'
-                      : 'bg-white hover:bg-[#ededf6] border-black/12 text-[#0f1117]'
+                      : 'bg-white keep-white hover:bg-[#ededf6] border-black/12 text-[#0f1117]'
                   }`}
                 >
                   {t.scanQr}
@@ -841,7 +841,7 @@ export function ProductionLanding({
                 </h2>
                 <div
                   className={`mt-5 inline-flex rounded-full border p-1 ${
-                    isDark ? 'bg-[#0b0d14] border-white/15' : 'bg-white border-black/12'
+                    isDark ? 'bg-[#0b0d14] border-white/15' : 'bg-white keep-white border-black/12'
                   }`}
                   role="group"
                   aria-label="Audience mode"
@@ -899,7 +899,7 @@ export function ProductionLanding({
                             : 'bg-indigo-50 border-indigo-300 text-indigo-700'
                           : isDark
                             ? 'bg-[#0b0d14] border-white/[0.08] text-zinc-400 hover:text-white'
-                            : 'bg-white border-black/10 text-zinc-600 hover:text-black'
+                            : 'bg-white keep-white border-black/10 text-zinc-600 hover:text-black'
                       }`}
                     >
                       {tabItem.label}
@@ -916,7 +916,7 @@ export function ProductionLanding({
                     innerClassName={
                       isDark
                         ? 'bg-gradient-to-b from-[#121624]/80 to-[#0b0d14]'
-                        : 'bg-white'
+                        : 'bg-white keep-white'
                     }
                     onClick={() =>
                       setDetailSheet({
@@ -978,7 +978,7 @@ export function ProductionLanding({
                       className={`text-left rounded-[14px] border p-5 transition-colors group cursor-pointer ${
                         isDark
                           ? 'bg-[#0b0d14] hover:bg-[#121624]/65 border-white/[0.08]'
-                          : 'bg-white hover:bg-[#ededf6]/60 border-black/10'
+                          : 'bg-white keep-white hover:bg-[#ededf6]/60 border-black/10'
                       }`}
                     >
                       <p className={`text-[11px] uppercase tracking-wider ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`}>
@@ -1153,7 +1153,7 @@ export function ProductionLanding({
                   role="group"
                   aria-label="Language"
                   className={`inline-flex rounded-[8px] border p-0.5 ${
-                    isDark ? 'bg-[#0b0d14] border-white/12' : 'bg-white border-black/12'
+                    isDark ? 'bg-[#0b0d14] border-white/12' : 'bg-white keep-white border-black/12'
                   }`}
                 >
                   {(['en', 'si'] as const).map((code) => (
@@ -1181,7 +1181,7 @@ export function ProductionLanding({
                   role="group"
                   aria-label="Theme"
                   className={`inline-flex rounded-[8px] border p-0.5 ${
-                    isDark ? 'bg-[#0b0d14] border-white/12' : 'bg-white border-black/12'
+                    isDark ? 'bg-[#0b0d14] border-white/12' : 'bg-white keep-white border-black/12'
                   }`}
                 >
                   <button
