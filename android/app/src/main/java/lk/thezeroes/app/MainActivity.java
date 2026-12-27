@@ -32,8 +32,9 @@ public class MainActivity extends BridgeActivity {
         }
 
         // Android 15+ (API 35-37) forces edge-to-edge and ignores fitsSystemWindows.
-        // Applying real system-bar + display-cutout + IME insets as padding guarantees
-        // the WebView never overlaps the status bar or navigation bar on any Android version.
+        // Apply only system-bar + display-cutout insets as padding on contentView,
+        // and pass IME (keyboard) insets through to the window/WebView so adjustResize
+        // never double-counts the keyboard height (which created a huge blank gap above it).
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
             contentView.setBackgroundColor(barColor);
@@ -41,10 +42,11 @@ public class MainActivity extends BridgeActivity {
                 Insets bars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
-                Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
-                int bottom = Math.max(bars.bottom, ime.bottom);
-                view.setPadding(bars.left, bars.top, bars.right, bottom);
-                return WindowInsetsCompat.CONSUMED;
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return new WindowInsetsCompat.Builder(windowInsets)
+                    .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.NONE)
+                    .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
+                    .build();
             });
             ViewCompat.requestApplyInsets(contentView);
         }
