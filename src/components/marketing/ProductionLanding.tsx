@@ -14,11 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
-import {
-  fetchLatestDownloadUrls,
-  LATEST_DOWNLOAD_URLS,
-  type DownloadUrls,
-} from '../../shared/downloads';
+import { LATEST_DOWNLOAD_URLS } from '../../shared/downloads';
 import type { AuthSession, PlatformConfig } from '../../shared/types';
 import { IosSheet } from '../IosSheet';
 import BlurText from '../reactbits/BlurText';
@@ -302,17 +298,6 @@ export function ProductionLanding({
   const [activeRole, setActiveRole] = useState<keyof typeof ROLE_DATA>('kitchen');
   const [requestOpen, setRequestOpen] = useState(false);
   const [buildsOpen, setBuildsOpen] = useState(false);
-  const [downloadUrls, setDownloadUrls] = useState<DownloadUrls>(RELEASE_LINKS);
-
-  useEffect(() => {
-    let active = true;
-    void fetchLatestDownloadUrls().then((urls) => {
-      if (active) setDownloadUrls(urls);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
   const [detailSheet, setDetailSheet] = useState<{
     eyebrow: string;
     title: string;
@@ -810,7 +795,7 @@ export function ProductionLanding({
                       className={`flex-1 sm:flex-initial min-h-[40px] sm:min-h-[32px] px-3.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer ${
                         !lineDown
                           ? isDark
-                            ? 'bg-white text-[#050508]'
+                            ? 'bg-white keep-white text-[#050508]'
                             : 'bg-[#0f1117] text-white'
                           : isDark
                             ? 'text-zinc-400 hover:text-white'
@@ -867,7 +852,7 @@ export function ProductionLanding({
                     className={`min-h-[36px] px-4 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                       activeRole !== 'guest'
                         ? isDark
-                          ? 'bg-white text-[#050508]'
+                          ? 'bg-white keep-white text-[#050508]'
                           : 'bg-[#0f1117] text-white'
                         : isDark
                           ? 'text-zinc-400 hover:text-white'
@@ -882,7 +867,7 @@ export function ProductionLanding({
                     className={`min-h-[36px] px-4 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                       activeRole === 'guest'
                         ? isDark
-                          ? 'bg-white text-[#050508]'
+                          ? 'bg-white keep-white text-[#050508]'
                           : 'bg-[#0f1117] text-white'
                         : isDark
                           ? 'text-zinc-400 hover:text-white'
@@ -1053,9 +1038,9 @@ export function ProductionLanding({
                     </div>
                     <div className="mt-6 flex flex-wrap justify-center gap-2">
                       {[
-                        { label: 'Windows Hub', icon: Laptop, cls: '', href: downloadUrls.windows },
-                        { label: 'macOS Hub', icon: Laptop, cls: '', href: downloadUrls.macos },
-                        { label: 'Android KDS', icon: Smartphone, cls: 'text-emerald-500', href: downloadUrls.android },
+                        { label: 'Windows Hub', icon: Laptop, cls: '', href: RELEASE_LINKS.windows },
+                        { label: 'macOS Hub', icon: Laptop, cls: '', href: RELEASE_LINKS.macos },
+                        { label: 'Android KDS', icon: Smartphone, cls: 'text-emerald-500', href: RELEASE_LINKS.android },
                       ].map((b) => {
                         const BIcon = b.icon;
                         return (
@@ -1127,7 +1112,7 @@ export function ProductionLanding({
                         onClick={() => setRequestOpen(true)}
                         className={`min-h-[40px] px-4 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
                           isDark
-                            ? 'bg-white text-[#050508] hover:bg-zinc-200'
+                            ? 'bg-white keep-white text-[#050508] hover:bg-zinc-200'
                             : 'bg-[#0f1117] text-white hover:bg-[#272b38]'
                         }`}
                       >
@@ -1179,7 +1164,7 @@ export function ProductionLanding({
                       className={`h-8 px-2.5 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer ${
                         lang === code
                           ? isDark
-                            ? 'bg-white text-[#050508]'
+                            ? 'bg-white keep-white text-[#050508]'
                             : 'bg-[#0f1117] text-white'
                           : isDark
                             ? 'text-zinc-400 hover:text-white'
@@ -1204,7 +1189,7 @@ export function ProductionLanding({
                     aria-label="Dark mode"
                     onClick={() => toggleTheme('dark')}
                     className={`h-8 px-2.5 rounded-[6px] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                      isDark ? 'bg-white text-[#050508]' : 'text-zinc-600 hover:text-black'
+                      isDark ? 'bg-white keep-white text-[#050508]' : 'text-zinc-600 hover:text-black'
                     }`}
                   >
                     <Moon className="w-3.5 h-3.5" />
@@ -1304,9 +1289,9 @@ export function ProductionLanding({
           </div>
           <div className="p-5 space-y-3 safe-bottom">
             {[
-              { name: 'Windows Hub (.exe)', note: 'Counter spooler for ESC/POS LAN printers and shift close.', href: downloadUrls.windows },
-              { name: 'macOS Hub (.dmg)', note: 'Equal LAN spooler & floor console for Mac stations.', href: downloadUrls.macos },
-              { name: 'Android KDS (.apk)', note: 'Station screen & handheld PIN runner over local Wi-Fi.', href: downloadUrls.android },
+              { name: 'Windows Hub (.exe)', note: 'Counter spooler for ESC/POS LAN printers and shift close.', href: RELEASE_LINKS.windows },
+              { name: 'macOS Hub (.dmg)', note: 'Equal LAN spooler & floor console for Mac stations.', href: RELEASE_LINKS.macos },
+              { name: 'Android KDS (.apk)', note: 'Station screen & handheld PIN runner over local Wi-Fi.', href: RELEASE_LINKS.android },
             ].map((b) => (
               <a
                 key={b.name}

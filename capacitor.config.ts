@@ -7,7 +7,7 @@ const config = {
     cleartext: true,
   },
   android: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#111318',
   },
 };
 
