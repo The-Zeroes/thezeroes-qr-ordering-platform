@@ -16,11 +16,16 @@ def verMinor = verParts.size() > 1 ? verParts[1].toInteger() : 0
 def verPatch = verParts.size() > 2 ? verParts[2].toInteger() : 0
 def computedVersionCode = Math.max(1, verMajor * 10000 + verMinor * 100 + verPatch)
 
-def hasKeystore = System.getenv('ANDROID_KEYSTORE_PATH') != null &&
-    file(System.getenv('ANDROID_KEYSTORE_PATH')).exists() &&
-    System.getenv('ANDROID_KEYSTORE_PASSWORD') != null &&
-    System.getenv('ANDROID_KEY_ALIAS') != null &&
-    System.getenv('ANDROID_KEY_PASSWORD') != null
+def ksPath = System.getenv('ANDROID_KEYSTORE_PATH')?.trim()
+def ksPass = System.getenv('ANDROID_KEYSTORE_PASSWORD')?.trim()
+def ksAlias = System.getenv('ANDROID_KEY_ALIAS')?.trim()
+def ksKeyPass = System.getenv('ANDROID_KEY_PASSWORD')?.trim()
+
+def hasKeystore = ksPath &&
+    file(ksPath).exists() &&
+    ksPass &&
+    ksAlias &&
+    ksKeyPass
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
@@ -45,10 +50,10 @@ android {
     signingConfigs {
         if (hasKeystore) {
             consistent {
-                storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
-                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('ANDROID_KEY_ALIAS')
-                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
             }
         }
     }
