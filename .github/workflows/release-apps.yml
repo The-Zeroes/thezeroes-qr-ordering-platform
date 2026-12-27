@@ -57,8 +57,23 @@ jobs:
         run: npx cap sync android
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
-      - name: Build Android APK (Debug)
+      - name: Decode permanent Android signing keystore (if configured)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/android-signing.jks"
+            echo "ANDROID_KEYSTORE_PATH=${{ github.workspace }}/android-signing.jks" >> "$GITHUB_ENV"
+            echo "Using permanent Android signing keystore."
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret found; falling back to default debug keystore."
+          fi
+      - name: Build Android APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleDebug --no-daemon
       - name: Rename APK with version
         run: |

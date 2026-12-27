@@ -6,6 +6,8 @@ import { getNativeDownloadPlatform, isNativeAppShell } from '../utils/appShell';
 
 const CLIENT_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.7.0';
 const DISMISSED_VER_KEY = 'tz_dismissed_update_ver';
+const R2_CHECK_AT_KEY = 'tz_r2_update_checked_at';
+const R2_CHECK_TTL_MS = 6 * 60 * 60 * 1000; // Check R2 at most once every 6 hours to protect free tier
 
 function compareSemVer(a: string, b: string): number {
   const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -52,6 +54,16 @@ export function AppUpdateBanner() {
   const checkForUpdate = useCallback(async () => {
     try {
       if (isNative && nativePlatform) {
+        // Throttle R2 latest.json reads to protect Cloudflare R2 free-tier request caps
+        try {
+          const lastAt = Number(localStorage.getItem(R2_CHECK_AT_KEY) || '0');
+          if (Number.isFinite(lastAt) && lastAt > 0 && Date.now() - lastAt < R2_CHECK_TTL_MS) {
+            return;
+          }
+          localStorage.setItem(R2_CHECK_AT_KEY, String(Date.now()));
+        } catch {
+          // Ignore storage errors
+        }
         // Native apps wait for R2 latest.json (written only after GH Actions finishes & uploads)
         const manifest = await fetchLatestReleaseManifest();
         const r2Ver = manifest?.version?.trim() || '';
@@ -103,7 +115,9 @@ export function AppUpdateBanner() {
       }
     }, 300_000);
     const onFocus = () => void checkForUpdate();
+    const onOnline = () => void checkForUpdate();
     window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onOnline);
 
     const onSwControllerChange = () => {
       if (!isNative) setUpdateReady(true);
@@ -115,6 +129,7 @@ export function AppUpdateBanner() {
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onOnline);
       if (!isNative && 'serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('controllerchange', onSwControllerChange);
       }
@@ -186,23 +201,25 @@ export function AppUpdateBanner() {
             <span>{reloading ? 'Updating...' : 'Update'}</span>
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            setDismissed(true);
-            try {
-              if (targetVersion) {
-                sessionStorage.setItem(DISMISSED_VER_KEY, targetVersion);
+        {!isNative && (
+          <button
+            type="button"
+            onClick={() => {
+              setDismissed(true);
+              try {
+                if (targetVersion) {
+                  sessionStorage.setItem(DISMISSED_VER_KEY, targetVersion);
+                }
+              } catch {
+                // ignore storage errors
               }
-            } catch {
-              // ignore storage errors
-            }
-          }}
-          aria-label="Dismiss update notification"
-          className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
+            }}
+            aria-label="Dismiss update notification"
+            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

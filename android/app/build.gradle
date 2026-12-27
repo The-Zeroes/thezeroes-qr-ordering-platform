@@ -1,5 +1,27 @@
 apply plugin: 'com.android.application'
 
+import groovy.json.JsonSlurper
+
+def pkgFile = file('../../package.json')
+def pkgVersion = '1.0.0'
+if (pkgFile.exists()) {
+    def pkg = new JsonSlurper().parse(pkgFile)
+    if (pkg?.version) {
+        pkgVersion = pkg.version.toString()
+    }
+}
+def verParts = pkgVersion.replaceAll(/[^0-9.]/, '').tokenize('.')
+def verMajor = verParts.size() > 0 ? verParts[0].toInteger() : 1
+def verMinor = verParts.size() > 1 ? verParts[1].toInteger() : 0
+def verPatch = verParts.size() > 2 ? verParts[2].toInteger() : 0
+def computedVersionCode = Math.max(1, verMajor * 10000 + verMinor * 100 + verPatch)
+
+def hasKeystore = System.getenv('ANDROID_KEYSTORE_PATH') != null &&
+    file(System.getenv('ANDROID_KEYSTORE_PATH')).exists() &&
+    System.getenv('ANDROID_KEYSTORE_PASSWORD') != null &&
+    System.getenv('ANDROID_KEY_ALIAS') != null &&
+    System.getenv('ANDROID_KEY_PASSWORD') != null
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -13,19 +35,35 @@ android {
     defaultConfig {
         applicationId "lk.thezeroes.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode computedVersionCode
+        versionName pkgVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasKeystore) {
+            consistent {
+                storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (hasKeystore) {
+                signingConfig signingConfigs.consistent
+            }
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasKeystore) {
+                signingConfig signingConfigs.consistent
+            }
         }
     }
 }
