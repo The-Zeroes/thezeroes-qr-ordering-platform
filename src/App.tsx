@@ -495,7 +495,7 @@ export default function App() {
   useEffect(() => {
     if (pathname !== '/') return;
     if (isInstalledAppShell()) {
-      if (hasAppHomeBypass()) return;
+      if (hasAppHomeBypass() || new URLSearchParams(window.location.search).get('home') === '1') return;
       if (session) {
         redirectByRole(session);
       } else {

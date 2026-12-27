@@ -4,6 +4,8 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
+import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -11,6 +13,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+
+    private long lastBackPressAt = 0L;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -27,9 +31,9 @@ public class MainActivity extends BridgeActivity {
             controller.setAppearanceLightNavigationBars(false);
         }
 
-        // Android 15+ (API 35-37) forces edge-to-edge and ignores fitsSystemWindows/setDecorFitsSystemWindows.
-        // Applying real system-bar + display-cutout insets as padding on android.R.id.content
-        // guarantees the WebView NEVER overlaps the status bar or navigation bar on ANY Android version.
+        // Android 15+ (API 35-37) forces edge-to-edge and ignores fitsSystemWindows.
+        // Applying real system-bar + display-cutout + IME insets as padding guarantees
+        // the WebView never overlaps the status bar or navigation bar on any Android version.
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
             contentView.setBackgroundColor(barColor);
@@ -44,5 +48,23 @@ public class MainActivity extends BridgeActivity {
             });
             ViewCompat.requestApplyInsets(contentView);
         }
+
+        // Double-back to exit at root screen; otherwise let WebView history close drawers / go back tabs.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) {
+                    getBridge().getWebView().goBack();
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastBackPressAt < 2000L) {
+                    finishAffinity();
+                } else {
+                    lastBackPressAt = now;
+                    Toast.makeText(MainActivity.this, "Press back again to exit", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 }

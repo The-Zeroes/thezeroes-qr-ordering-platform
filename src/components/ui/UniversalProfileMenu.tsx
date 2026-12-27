@@ -654,7 +654,7 @@ export function UniversalProfileMenu(props: UniversalProfileMenuProps) {
                 type="button"
                 onClick={() => {
                   setOpen(false);
-                  onNavigate('/login');
+                  onNavigate('/login?switch=1');
                 }}
                 className={`w-full h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer ${
                   isDark ? 'hover:bg-white/8' : 'hover:bg-[#F2F2F7]'
@@ -689,7 +689,7 @@ export function UniversalProfileMenu(props: UniversalProfileMenuProps) {
                     type="button"
                     onClick={() => {
                       setOpen(false);
-                      onNavigate('/');
+                      onNavigate('/?home=1');
                     }}
                     className="hover:underline cursor-pointer"
                   >
