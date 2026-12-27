@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, shell, nativeImage, session } = require('electron');
 const path = require('node:path');
 const http = require('node:http');
 const net = require('node:net');
@@ -245,6 +245,11 @@ function initAutoUpdater() {
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
+  // Allow camera (QR scanning), notifications, and clipboard writes for the local POS origin
+  const allowedPermissions = new Set(['media', 'notifications', 'clipboard-sanitized-write']);
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(allowedPermissions.has(permission));
+  });
   let startupError = null;
   try {
     await startLocalServer();
