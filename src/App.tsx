@@ -172,13 +172,15 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((nextPath: string) => {
-    if (isStaffDashboardPath(nextPath)) {
+    const cleanPath = nextPath.split('?')[0].split('#')[0] || '/';
+    if (isStaffDashboardPath(cleanPath)) {
       clearAppHomeBypass();
     }
-    if (window.location.pathname !== nextPath) {
+    const currentFull = `${window.location.pathname}${window.location.search}`;
+    if (currentFull !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
-    setPathname(nextPath);
+    setPathname(cleanPath);
     window.scrollTo({ top: 0 });
   }, []);
 
