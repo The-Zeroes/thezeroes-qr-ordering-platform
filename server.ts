@@ -8141,6 +8141,68 @@ ${compactItems}`;
   );
 
   // Hotel Room Reservations & One-Time QR Check-In Pipeline
+  const computeReservationNights = (checkInAt: string, checkOutAt: string): number => {
+    const startMs = new Date(checkInAt).getTime();
+    const endMs = new Date(checkOutAt).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return 1;
+    const rawDays = Math.ceil((endMs - startMs) / 86_400_000);
+    return Math.max(1, rawDays);
+  };
+
+  const attachReservationFolio = (
+    r: RoomReservation,
+    db: ReturnType<typeof loadDb>,
+  ) => {
+    const room = db.tables.find((t) => t.id === r.tableId && t.restaurantId === r.restaurantId);
+    const billingUnit = r.roomRateUnit ?? room?.roomRateUnit ?? 'per_night';
+    const rateLkr = Math.max(0, Math.round(Number(r.roomRateLkr ?? room?.roomRateLkr ?? 0)));
+    const nights = computeReservationNights(r.checkInAt, r.checkOutAt);
+    const roomChargeLkr = billingUnit === 'fixed_stay' ? rateLkr : rateLkr * nights;
+
+    const linkedOrders = r.sessionId
+      ? db.orders.filter(
+          (o) =>
+            o.restaurantId === r.restaurantId &&
+            o.tableSessionId === r.sessionId &&
+            !o.isSandbox &&
+            o.status !== 'cancelled',
+        )
+      : [];
+
+    let fnbTotalLkr = 0;
+    let fnbPaidLkr = 0;
+    for (const ord of linkedOrders) {
+      const amt = Math.max(0, Math.round(Number(ord.totalLkr) || 0));
+      fnbTotalLkr += amt;
+      if (ord.paymentStatus === 'paid' || ord.counterSettlement) {
+        fnbPaidLkr += amt;
+      }
+    }
+
+    const advancePaidLkr = Math.max(0, Math.round(Number(r.advancePaidLkr) || 0));
+    const grossTotalLkr = roomChargeLkr + fnbTotalLkr;
+    const balanceDueLkr = Math.max(0, grossTotalLkr - advancePaidLkr - fnbPaidLkr);
+
+    return {
+      ...stripReservationSecrets(r),
+      roomRateLkr: rateLkr,
+      roomRateUnit: billingUnit,
+      folio: {
+        billingUnit,
+        nights,
+        rateLkr,
+        roomChargeLkr,
+        fnbTotalLkr,
+        fnbPaidLkr,
+        fnbOrderCount: linkedOrders.length,
+        grossTotalLkr,
+        advancePaidLkr,
+        balanceDueLkr,
+        hasRate: rateLkr > 0,
+      },
+    };
+  };
+
   app.get(
     '/api/tenant/reservations',
     requireAuth(['restaurant_owner', 'cashier']),
@@ -8161,7 +8223,7 @@ ${compactItems}`;
       const reservations = (db.reservations ?? [])
         .filter((r) => r.restaurantId === restaurantId)
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-        .map(stripReservationSecrets);
+        .map((r) => attachReservationFolio(r, db));
       res.json({
         reservations,
         rooms: rooms.map((t) => {
@@ -8173,6 +8235,8 @@ ${compactItems}`;
             tableNumber: t.number,
             label: t.label,
             seats: t.seats ?? 2,
+            roomRateLkr: Math.max(0, Math.round(Number(t.roomRateLkr) || 0)),
+            roomRateUnit: t.roomRateUnit ?? 'per_night',
             needsCleaning: Boolean(t.needsCleaning),
             activeSessionId: activeSession?.id ?? null,
             activeDeviceCount: activeSession?.verifiedDeviceIds?.length ?? 0,
@@ -8210,6 +8274,8 @@ ${compactItems}`;
         checkInAt?: string;
         checkOutAt?: string;
         advancePaidLkr?: number;
+        roomRateLkr?: number;
+        roomRateUnit?: 'per_night' | 'fixed_stay';
         notes?: string;
         pdpaAccepted?: boolean;
       };
@@ -8276,6 +8342,16 @@ ${compactItems}`;
           }
         }
       }
+      const resolvedRateLkr =
+        body.roomRateLkr !== undefined && Number.isFinite(Number(body.roomRateLkr))
+          ? Math.max(0, Math.round(Number(body.roomRateLkr)))
+          : Math.max(0, Math.round(Number(room.roomRateLkr) || 0));
+      const resolvedRateUnit: 'per_night' | 'fixed_stay' =
+        body.roomRateUnit === 'fixed_stay'
+          ? 'fixed_stay'
+          : body.roomRateUnit === 'per_night'
+            ? 'per_night'
+            : room.roomRateUnit ?? 'per_night';
       const reservation: RoomReservation = {
         id: `res-${crypto.randomBytes(5).toString('hex')}`,
         restaurantId,
@@ -8289,6 +8365,8 @@ ${compactItems}`;
         checkInAt: checkInDate.toISOString(),
         checkOutAt: checkOutDate.toISOString(),
         advancePaidLkr: Math.max(0, Math.round(Number(body.advancePaidLkr) || 0)),
+        roomRateLkr: resolvedRateLkr,
+        roomRateUnit: resolvedRateUnit,
         notes: typeof body.notes === 'string' ? body.notes.trim().slice(0, 300) : undefined,
         status: 'reserved',
         passCode,
@@ -8338,6 +8416,8 @@ ${compactItems}`;
         checkInAt: string;
         checkOutAt: string;
         advancePaidLkr: number;
+        roomRateLkr: number;
+        roomRateUnit: 'per_night' | 'fixed_stay';
         notes: string;
         status: ReservationStatus;
       }>;
@@ -8379,6 +8459,12 @@ ${compactItems}`;
       if (patch.advancePaidLkr !== undefined) {
         target.advancePaidLkr = Math.max(0, Math.round(Number(patch.advancePaidLkr) || 0));
       }
+      if (patch.roomRateLkr !== undefined && Number.isFinite(Number(patch.roomRateLkr))) {
+        target.roomRateLkr = Math.max(0, Math.round(Number(patch.roomRateLkr)));
+      }
+      if (patch.roomRateUnit === 'per_night' || patch.roomRateUnit === 'fixed_stay') {
+        target.roomRateUnit = patch.roomRateUnit;
+      }
       if (typeof patch.notes === 'string') {
         target.notes = patch.notes.trim().slice(0, 300) || undefined;
       }
@@ -8401,7 +8487,7 @@ ${compactItems}`;
       }
       target.updatedAt = new Date().toISOString();
       saveDb(db);
-      res.json({ reservation: stripReservationSecrets(target) });
+      res.json({ reservation: attachReservationFolio(target, db) });
     },
   );
 

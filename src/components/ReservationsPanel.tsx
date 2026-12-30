@@ -19,7 +19,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatLkr } from '../shared/orderLogic';
-import type { ReservationFieldConfig, RoomReservation } from '../shared/types';
+import type { ReservationFieldConfig, RoomRateUnit, RoomReservation } from '../shared/types';
 import { apiRequest } from '../utils/api';
 import { IosSheet } from './IosSheet';
 
@@ -28,6 +28,8 @@ interface RoomOption {
   tableNumber: string;
   label: string;
   seats?: number;
+  roomRateLkr?: number;
+  roomRateUnit?: RoomRateUnit;
   needsCleaning?: boolean;
   activeSessionId?: string | null;
   activeDeviceCount?: number;
@@ -135,9 +137,35 @@ export function ReservationsPanel({
     () => readDraft()?.checkOut || toDateInputValue(new Date(Date.now() + 86_400_000).toISOString()),
   );
   const [formAdvance, setFormAdvance] = useState(() => readDraft()?.advance ?? '0');
+  const [formRate, setFormRate] = useState<string>('');
+  const [formRateUnit, setFormRateUnit] = useState<RoomRateUnit>('per_night');
   const [formNotes, setFormNotes] = useState(() => readDraft()?.notes ?? '');
   const [formCustom, setFormCustom] = useState<Record<string, string>>(() => readDraft()?.custom ?? {});
   const [pdpaAccepted, setPdpaAccepted] = useState(false);
+
+  const selectedRoomObj = useMemo(
+    () => rooms.find((rm) => rm.id === formRoomId) ?? rooms[0] ?? null,
+    [rooms, formRoomId],
+  );
+
+  // Sync default rate & unit whenever the selected room changes while formRate is not manually cleared
+  useEffect(() => {
+    if (!selectedRoomObj) return;
+    setFormRate(String(selectedRoomObj.roomRateLkr ?? 0));
+    setFormRateUnit(selectedRoomObj.roomRateUnit ?? 'per_night');
+  }, [selectedRoomObj?.id, selectedRoomObj?.roomRateLkr, selectedRoomObj?.roomRateUnit]);
+
+  const draftNights = useMemo(() => {
+    const start = formCheckIn ? new Date(`${formCheckIn}T14:00:00.000Z`).getTime() : NaN;
+    const end = formCheckOut ? new Date(`${formCheckOut}T11:00:00.000Z`).getTime() : NaN;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 1;
+    return Math.max(1, Math.ceil((end - start) / 86_400_000));
+  }, [formCheckIn, formCheckOut]);
+
+  const draftRateNum = Math.max(0, Math.round(Number(formRate) || 0));
+  const draftRoomCharge = formRateUnit === 'fixed_stay' ? draftRateNum : draftRateNum * draftNights;
+  const draftAdvanceNum = Math.max(0, Math.round(Number(formAdvance) || 0));
+  const draftBalanceAfterAdv = Math.max(0, draftRoomCharge - draftAdvanceNum);
 
   const clearReservationDraft = () => {
     try {
@@ -411,6 +439,8 @@ export function ReservationsPanel({
           checkInAt: `${formCheckIn}T14:00:00.000Z`,
           checkOutAt: `${formCheckOut}T11:00:00.000Z`,
           advancePaidLkr: Number(formAdvance) || 0,
+          roomRateLkr: formRate.trim() !== '' ? Math.max(0, Math.round(Number(formRate) || 0)) : undefined,
+          roomRateUnit: formRateUnit,
           notes: formNotes,
           pdpaAccepted: true,
         },
@@ -557,7 +587,14 @@ export function ReservationsPanel({
       'NIC/Passport Ref',
       'Check-In',
       'Check-Out',
+      'Billing Type',
+      'Nights',
+      'Room Rate (LKR)',
+      'Room Charge (LKR)',
+      'F&B Total (LKR)',
+      'Gross Total (LKR)',
       'Advance Paid (LKR)',
+      'Balance Due (LKR)',
       'Status',
       'Backup Code',
       'Verified ID',
@@ -573,7 +610,14 @@ export function ReservationsPanel({
       excelText(r.guestIdRef ?? ''),
       r.checkInAt.slice(0, 10),
       r.checkOutAt.slice(0, 10),
+      r.folio?.billingUnit === 'fixed_stay' ? 'One-Time (Fixed)' : 'Per Night',
+      r.folio?.nights ?? 1,
+      r.folio?.rateLkr ?? r.roomRateLkr ?? 0,
+      r.folio?.roomChargeLkr ?? 0,
+      r.folio?.fnbTotalLkr ?? 0,
+      r.folio?.grossTotalLkr ?? r.advancePaidLkr,
       r.advancePaidLkr,
+      r.folio?.balanceDueLkr ?? 0,
       r.status,
       r.passCode,
       r.verifiedIdManually ? 'Yes' : 'No',
@@ -707,7 +751,7 @@ export function ReservationsPanel({
                   <th className="py-3 px-4 font-semibold">Room</th>
                   <th className="py-3 px-4 font-semibold">Guest</th>
                   <th className="py-3 px-4 font-semibold">Stay Dates</th>
-                  <th className="py-3 px-4 font-semibold">Advance</th>
+                  <th className="py-3 px-4 font-semibold">Total / Balance</th>
                   <th className="py-3 px-4 font-semibold">Backup Code</th>
                   <th className="py-3 px-4 font-semibold">Status</th>
                   <th className="py-3 px-4 font-semibold text-right">Actions</th>
@@ -753,7 +797,33 @@ export function ReservationsPanel({
                       {formatDateRange(r.checkInAt, r.checkOutAt)}
                     </td>
                     <td className="py-3 px-4 font-mono tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
-                      {formatLkr(r.advancePaidLkr)}
+                      {r.folio && (r.folio.hasRate || r.folio.fnbTotalLkr > 0) ? (
+                        <div>
+                          <div className="font-bold">{formatLkr(r.folio.grossTotalLkr)}</div>
+                          <div className="text-[10px] font-sans text-slate-500 dark:text-slate-400">
+                            Adv: {formatLkr(r.advancePaidLkr)}
+                            {r.folio.fnbTotalLkr > 0 ? ` · F&B: ${formatLkr(r.folio.fnbTotalLkr)}` : ''}
+                          </div>
+                          {r.status !== 'checked_out' && r.status !== 'cancelled' && (
+                            <div
+                              className={`text-[10px] font-sans font-semibold ${
+                                r.folio.balanceDueLkr > 0
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-emerald-700 dark:text-emerald-400'
+                              }`}
+                            >
+                              {r.folio.balanceDueLkr > 0
+                                ? `Bal: ${formatLkr(r.folio.balanceDueLkr)}`
+                                : 'Settled'}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <div>{formatLkr(r.advancePaidLkr)}</div>
+                          <div className="text-[10px] font-sans text-slate-400">Advance only</div>
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono font-bold tracking-wider text-slate-800 dark:text-slate-200 whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
@@ -958,6 +1028,79 @@ export function ReservationsPanel({
                   className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
                 />
               </label>
+
+              {/* Billing Type & Rate Snapshot (defaults to room rate; flexible for rare one-time stays) */}
+              <div className="sm:col-span-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E]/70 border border-slate-200 dark:border-white/10 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    Room Billing
+                  </span>
+                  <div className="inline-flex rounded-lg p-0.5 bg-slate-200/80 dark:bg-black/40 border border-slate-300/60 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setFormRateUnit('per_night')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        formRateUnit === 'per_night'
+                          ? 'bg-white dark:bg-[#3A3A3C] text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      Per Night
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormRateUnit('fixed_stay')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        formRateUnit === 'fixed_stay'
+                          ? 'bg-white dark:bg-[#3A3A3C] text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      One-Time (Fixed Stay)
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                      {formRateUnit === 'fixed_stay' ? 'Total Stay Rate (LKR)' : 'Nightly Rate (LKR)'}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formRate}
+                      onChange={(e) => setFormRate(e.target.value)}
+                      placeholder="e.g. 12000"
+                      className="w-full h-9 px-3 rounded-lg bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-mono tabular-nums"
+                    />
+                  </label>
+                  <div className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 pt-1 sm:pt-4">
+                    {draftRateNum > 0 ? (
+                      <>
+                        <div>
+                          Room charge:{' '}
+                          <strong className="font-mono text-slate-900 dark:text-white">
+                            {formatLkr(draftRoomCharge)}
+                          </strong>{' '}
+                          <span className="text-slate-400">
+                            ({formRateUnit === 'fixed_stay' ? 'one-time' : `${draftNights} night${draftNights === 1 ? '' : 's'}`})
+                          </span>
+                        </div>
+                        <div>
+                          Est. balance after advance:{' '}
+                          <strong className="font-mono text-amber-700 dark:text-amber-400">
+                            {formatLkr(draftBalanceAfterAdv)}
+                          </strong>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-slate-400">
+                        Enter a rate (or set a default rate in Tables &amp; Rooms) to track the full stay bill.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               {config.customFields.map((field) => (
                 <label key={field} className="space-y-1 sm:col-span-2">
@@ -1396,6 +1539,74 @@ export function ReservationsPanel({
                       No active QR code for this room session.
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Room Folio Breakdown */}
+              {drawerReservation.folio && (
+                <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] divide-y divide-slate-200/70 dark:divide-white/10 text-xs">
+                  <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900 dark:text-white">Room Folio</span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+                      {drawerReservation.folio.billingUnit === 'fixed_stay'
+                        ? 'One-Time Stay'
+                        : `${drawerReservation.folio.nights} Night${drawerReservation.folio.nights === 1 ? '' : 's'}`}
+                    </span>
+                  </div>
+                  <div className="px-4 py-2 flex justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400">
+                      Room Stay{' '}
+                      {drawerReservation.folio.hasRate &&
+                        (drawerReservation.folio.billingUnit === 'fixed_stay'
+                          ? '(fixed)'
+                          : `(${drawerReservation.folio.nights} × ${formatLkr(drawerReservation.folio.rateLkr)})`)}
+                    </span>
+                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                      {drawerReservation.folio.hasRate
+                        ? formatLkr(drawerReservation.folio.roomChargeLkr)
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="px-4 py-2 flex justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400">
+                      Food &amp; Beverage ({drawerReservation.folio.fnbOrderCount} order{drawerReservation.folio.fnbOrderCount === 1 ? '' : 's'})
+                    </span>
+                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                      {formatLkr(drawerReservation.folio.fnbTotalLkr)}
+                    </span>
+                  </div>
+                  <div className="px-4 py-2 flex justify-between gap-2">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">Gross Total</span>
+                    <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                      {formatLkr(drawerReservation.folio.grossTotalLkr)}
+                    </span>
+                  </div>
+                  <div className="px-4 py-2 flex justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400">Advance Paid</span>
+                    <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                      − {formatLkr(drawerReservation.folio.advancePaidLkr)}
+                    </span>
+                  </div>
+                  {drawerReservation.folio.fnbPaidLkr > 0 && (
+                    <div className="px-4 py-2 flex justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">F&amp;B Paid Earlier</span>
+                      <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                        − {formatLkr(drawerReservation.folio.fnbPaidLkr)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="px-4 py-2.5 flex justify-between gap-2 bg-white/60 dark:bg-white/[0.04] rounded-b-2xl">
+                    <span className="font-bold text-slate-900 dark:text-white">Balance Due</span>
+                    <span
+                      className={`font-mono tabular-nums font-bold ${
+                        drawerReservation.folio.balanceDueLkr > 0
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : 'text-emerald-700 dark:text-emerald-400'
+                      }`}
+                    >
+                      {formatLkr(drawerReservation.folio.balanceDueLkr)}
+                    </span>
+                  </div>
                 </div>
               )}
 

@@ -645,6 +645,20 @@ export interface ReservationFieldConfig {
   customFields: string[];
 }
 
+export interface ReservationFolio {
+  billingUnit: RoomRateUnit;
+  nights: number;
+  rateLkr: number;
+  roomChargeLkr: number;
+  fnbTotalLkr: number;
+  fnbPaidLkr: number;
+  fnbOrderCount: number;
+  grossTotalLkr: number;
+  advancePaidLkr: number;
+  balanceDueLkr: number;
+  hasRate: boolean;
+}
+
 export interface RoomReservation {
   id: string;
   restaurantId: string;
@@ -659,6 +673,9 @@ export interface RoomReservation {
   checkInAt: string;
   checkOutAt: string;
   advancePaidLkr: number;
+  roomRateLkr?: number;
+  roomRateUnit?: RoomRateUnit;
+  folio?: ReservationFolio;
   notes?: string;
   status: ReservationStatus;
   passCode: string;
