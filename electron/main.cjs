@@ -124,6 +124,7 @@ async function startLocalServer() {
     process.env.NODE_ENV = 'production';
     process.env.LOCAL_HUB_MODE = 'true';
     process.env.THEZEROES_EMBEDDED = '1';
+    process.env.THEZEROES_APP_VERSION = LOCAL_APP_VERSION;
     process.env.THEZEROES_DIST_DIR = path.join(rootDir, 'dist');
     process.env.PORT = String(activePort);
     const serverBundle = path.join(rootDir, 'dist-server', 'server.mjs');
@@ -136,7 +137,12 @@ async function startLocalServer() {
   const serverEntry = path.join(rootDir, 'server.ts');
   serverProc = spawn(process.execPath, [tsxCli, serverEntry, '--local-hub'], {
     cwd: rootDir,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(activePort) },
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      PORT: String(activePort),
+      THEZEROES_APP_VERSION: LOCAL_APP_VERSION,
+    },
     stdio: 'inherit',
   });
 }

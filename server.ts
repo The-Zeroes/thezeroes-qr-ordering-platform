@@ -374,6 +374,8 @@ interface WsClientMeta {
 
 const PORT = Number(process.env.PORT ?? 3000);
 const APP_VERSION = (() => {
+  const envVer = process.env.THEZEROES_APP_VERSION?.trim();
+  if (envVer) return envVer;
   try {
     const raw = fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8');
     return String((JSON.parse(raw) as { version?: string }).version ?? '1.0.0');
@@ -9364,6 +9366,9 @@ ${compactItems}`;
     let mergedOrders = 0;
     let mergedSessions = 0;
     let mergedShifts = 0;
+    let mergedFeedbacks = 0;
+    let mergedScores = 0;
+    let lanUrlsChanged = false;
 
     if (Array.isArray(orders)) {
       for (const incoming of orders) {
@@ -9395,10 +9400,13 @@ ${compactItems}`;
         const ex = db.feedbacks.find((f) => f.id === fb.id);
         if (!ex) {
           db.feedbacks.unshift(fb);
+          mergedFeedbacks += 1;
         } else if (fb.status === 'resolved' && ex.status !== 'resolved') {
           ex.status = 'resolved';
+          mergedFeedbacks += 1;
         } else if (fb.status === 'acknowledged' && ex.status === 'new') {
           ex.status = 'acknowledged';
+          mergedFeedbacks += 1;
         }
       }
     }
@@ -9409,6 +9417,7 @@ ${compactItems}`;
         if (!gs || gs.restaurantId !== restaurant.id || !gs.id) continue;
         if (!db.gameScores.some((x) => x.id === gs.id)) {
           db.gameScores.unshift(gs);
+          mergedScores += 1;
         }
       }
     }
@@ -9449,14 +9458,32 @@ ${compactItems}`;
     }
 
     const nowIso = new Date().toISOString();
+    const hasDataChange =
+      mergedOrders > 0 ||
+      mergedSessions > 0 ||
+      mergedShifts > 0 ||
+      mergedFeedbacks > 0 ||
+      mergedScores > 0;
+    let shouldRefreshHeartbeat = false;
     if (restaurant.localLanConfig) {
-      restaurant.localLanConfig.lastSyncedAt = nowIso;
+      const prevSyncedMs = restaurant.localLanConfig.lastSyncedAt
+        ? Date.parse(restaurant.localLanConfig.lastSyncedAt)
+        : 0;
+      shouldRefreshHeartbeat =
+        !Number.isFinite(prevSyncedMs) || Date.now() - prevSyncedMs >= 5 * 60 * 1000;
+      if (hasDataChange || shouldRefreshHeartbeat) {
+        restaurant.localLanConfig.lastSyncedAt = nowIso;
+      }
       if (Array.isArray(detectedLanUrls)) {
         const cleanDetected = detectedLanUrls
           .filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u))
           .slice(0, 6);
         if (cleanDetected.length > 0) {
-          restaurant.localLanConfig.detectedLanUrls = cleanDetected;
+          const prevDetected = restaurant.localLanConfig.detectedLanUrls ?? [];
+          if (JSON.stringify(prevDetected) !== JSON.stringify(cleanDetected)) {
+            restaurant.localLanConfig.detectedLanUrls = cleanDetected;
+            lanUrlsChanged = true;
+          }
           const preferredLan =
             cleanDetected.find((u) => {
               try {
@@ -9468,12 +9495,17 @@ ${compactItems}`;
             }) ?? cleanDetected[0];
           const curUrl = restaurant.localLanConfig.localHubUrl;
           if (!curUrl || curUrl === 'http://192.168.1.50:3000' || !cleanDetected.includes(curUrl)) {
-            restaurant.localLanConfig.localHubUrl = preferredLan;
+            if (restaurant.localLanConfig.localHubUrl !== preferredLan) {
+              restaurant.localLanConfig.localHubUrl = preferredLan;
+              lanUrlsChanged = true;
+            }
           }
         }
       }
     }
-    saveDb(db);
+    if (hasDataChange || lanUrlsChanged || shouldRefreshHeartbeat) {
+      saveDb(db);
+    }
     res.json({ ok: true, mergedOrders, mergedSessions, mergedShifts, syncedAt: nowIso });
   });
 
@@ -9507,7 +9539,7 @@ ${compactItems}`;
             db.orders.unshift(incoming);
             broadcastToRestaurant(restaurant.id, { type: 'order:created', payload: { order: incoming } });
             applied += 1;
-          } else if (Date.parse(incoming.updatedAt) >= Date.parse(db.orders[idx].updatedAt)) {
+          } else if (Date.parse(incoming.updatedAt) > Date.parse(db.orders[idx].updatedAt)) {
             db.orders[idx] = incoming;
             broadcastToRestaurant(restaurant.id, { type: 'order:updated', payload: { order: incoming } });
             applied += 1;
@@ -9634,6 +9666,48 @@ ${compactItems}`;
       }
       try {
         const result = await pullRestaurantFromCloud(cloudOrigin, hubSyncKey);
+        const latestDb = loadDb();
+        const linkedRest = latestDb.restaurants.find((r) => r.id === restaurantId);
+        if (linkedRest) {
+          const pendingOutbox = (latestDb.syncOutbox ?? []).filter(
+            (e) => e.restaurantId === linkedRest.id && !e.syncedAt,
+          );
+          if (pendingOutbox.length > 0) {
+            const evRes = await fetch(`${cloudOrigin}/api/sync/events`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-hub-sync-key': hubSyncKey,
+              },
+              body: JSON.stringify({ events: pendingOutbox.slice(0, 100) }),
+            });
+            if (evRes.ok) {
+              const syncedAt = new Date().toISOString();
+              const flushedIds = new Set(pendingOutbox.slice(0, 100).map((e) => e.id));
+              for (const ev of latestDb.syncOutbox ?? []) {
+                if (flushedIds.has(ev.id)) ev.syncedAt = syncedAt;
+              }
+              saveDb(latestDb);
+            }
+          }
+          const pushRes = await fetch(`${cloudOrigin}/api/sync/push`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-hub-sync-key': hubSyncKey,
+            },
+            body: JSON.stringify({
+              orders: latestDb.orders.filter((o) => o.restaurantId === linkedRest.id && !o.isSandbox).slice(0, 100),
+              tableSessions: latestDb.tableSessions.filter((s) => s.restaurantId === linkedRest.id && !s.isSandbox).slice(0, 100),
+              cashShifts: (latestDb.cashShifts ?? []).filter((s) => s.restaurantId === linkedRest.id).slice(0, 10),
+              feedbacks: latestDb.feedbacks.filter((f) => f.restaurantId === linkedRest.id).slice(0, 100),
+              gameScores: (latestDb.gameScores ?? []).filter((g) => g.restaurantId === linkedRest.id && !g.isSandbox).slice(0, 100),
+            }),
+          });
+          if (!pushRes.ok) {
+            throw new Error(`Cloud push failed (${pushRes.status}).`);
+          }
+        }
         res.json({ ok: true, ...result });
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Cloud sync failed.';
@@ -11813,64 +11887,91 @@ export async function startServer(): Promise<void> {
         const cloudOrigin = (currentDb.cloudHubUrl || process.env.CLOUD_ORIGIN || '')
           .trim()
           .replace(/\/+$/, '');
-        const linkedRest = currentDb.restaurants.find((r) => Boolean(r.localLanConfig?.hubSyncKey));
-        const hubSyncKey = (
-          process.env.HUB_SYNC_KEY ||
-          linkedRest?.localLanConfig?.hubSyncKey ||
-          ''
-        ).trim();
-        if (!cloudOrigin || !hubSyncKey) return;
+        if (!cloudOrigin) return;
 
-        try {
-          const resSync = await pullRestaurantFromCloud(cloudOrigin, hubSyncKey);
-          console.log(`[local-hub] Synced Cloud -> Local (${resSync.restaurantName})`);
-        } catch (err) {
-          const db = loadDb();
-          db.lastCloudSyncError = err instanceof Error ? err.message : 'Cloud pull failed.';
-          saveDb(db);
+        const targets: Array<{ restaurantId?: string; hubSyncKey: string }> = [];
+        const envKey = process.env.HUB_SYNC_KEY?.trim();
+        if (envKey) {
+          targets.push({ hubSyncKey: envKey });
         }
-        try {
-          const db = loadDb();
-          const rest = db.restaurants.find((r) => r.localLanConfig?.hubSyncKey === hubSyncKey);
-          if (!rest) return;
-          const pendingOutbox = (db.syncOutbox ?? []).filter(
-            (e) => e.restaurantId === rest.id && !e.syncedAt,
-          );
-          if (pendingOutbox.length > 0) {
-            const evRes = await fetch(`${cloudOrigin}/api/sync/events`, {
+        for (const r of currentDb.restaurants) {
+          const k = r.localLanConfig?.hubSyncKey?.trim();
+          if (k && !targets.some((t) => t.hubSyncKey === k)) {
+            targets.push({ restaurantId: r.id, hubSyncKey: k });
+          }
+        }
+        if (targets.length === 0) return;
+
+        for (const target of targets) {
+          const hubSyncKey = target.hubSyncKey;
+          try {
+            const resSync = await pullRestaurantFromCloud(cloudOrigin, hubSyncKey);
+            console.log(`[local-hub] Synced Cloud -> Local (${resSync.restaurantName})`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Cloud pull failed.';
+            const db = loadDb();
+            if (db.lastCloudSyncError !== msg) {
+              db.lastCloudSyncError = msg;
+              saveDb(db);
+            }
+            continue;
+          }
+          try {
+            const db = loadDb();
+            const rest = db.restaurants.find((r) => r.localLanConfig?.hubSyncKey === hubSyncKey);
+            if (!rest) continue;
+            const pendingOutbox = (db.syncOutbox ?? []).filter(
+              (e) => e.restaurantId === rest.id && !e.syncedAt,
+            );
+            if (pendingOutbox.length > 0) {
+              const evRes = await fetch(`${cloudOrigin}/api/sync/events`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-hub-sync-key': hubSyncKey,
+                },
+                body: JSON.stringify({ events: pendingOutbox.slice(0, 100) }),
+              });
+              if (evRes.ok) {
+                const syncedAt = new Date().toISOString();
+                const flushedIds = new Set(pendingOutbox.slice(0, 100).map((e) => e.id));
+                for (const ev of db.syncOutbox ?? []) {
+                  if (flushedIds.has(ev.id)) ev.syncedAt = syncedAt;
+                }
+                saveDb(db);
+              }
+            }
+            const pushRes = await fetch(`${cloudOrigin}/api/sync/push`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
                 'x-hub-sync-key': hubSyncKey,
               },
-              body: JSON.stringify({ events: pendingOutbox.slice(0, 100) }),
+              body: JSON.stringify({
+                orders: db.orders.filter((o) => o.restaurantId === rest.id && !o.isSandbox).slice(0, 100),
+                tableSessions: db.tableSessions.filter((s) => s.restaurantId === rest.id && !s.isSandbox).slice(0, 100),
+                cashShifts: (db.cashShifts ?? []).filter((s) => s.restaurantId === rest.id).slice(0, 10),
+                feedbacks: db.feedbacks.filter((f) => f.restaurantId === rest.id).slice(0, 100),
+                gameScores: (db.gameScores ?? []).filter((g) => g.restaurantId === rest.id && !g.isSandbox).slice(0, 100),
+                detectedLanUrls: lanUrls,
+              }),
             });
-            if (evRes.ok) {
-              const syncedAt = new Date().toISOString();
-              const flushedIds = new Set(pendingOutbox.slice(0, 100).map((e) => e.id));
-              for (const ev of db.syncOutbox ?? []) {
-                if (flushedIds.has(ev.id)) ev.syncedAt = syncedAt;
+            if (!pushRes.ok) {
+              const msg = `Cloud push failed (${pushRes.status}).`;
+              const latestDb = loadDb();
+              if (latestDb.lastCloudSyncError !== msg) {
+                latestDb.lastCloudSyncError = msg;
+                saveDb(latestDb);
               }
-              saveDb(db);
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Cloud push failed.';
+            const latestDb = loadDb();
+            if (latestDb.lastCloudSyncError !== msg) {
+              latestDb.lastCloudSyncError = msg;
+              saveDb(latestDb);
             }
           }
-          await fetch(`${cloudOrigin}/api/sync/push`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-hub-sync-key': hubSyncKey,
-            },
-            body: JSON.stringify({
-              orders: db.orders.filter((o) => o.restaurantId === rest.id && !o.isSandbox).slice(0, 100),
-              tableSessions: db.tableSessions.filter((s) => s.restaurantId === rest.id && !s.isSandbox).slice(0, 100),
-              cashShifts: (db.cashShifts ?? []).filter((s) => s.restaurantId === rest.id).slice(0, 10),
-              feedbacks: db.feedbacks.filter((f) => f.restaurantId === rest.id).slice(0, 100),
-              gameScores: (db.gameScores ?? []).filter((g) => g.restaurantId === rest.id && !g.isSandbox).slice(0, 100),
-              detectedLanUrls: lanUrls,
-            }),
-          });
-        } catch {
-          // Still offline; retry next interval
         }
       };
       void syncWithCloud();
