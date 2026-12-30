@@ -370,7 +370,7 @@ export function ShopRequestSheet({ open, isDark, lang, onClose }: ShopRequestShe
             className={`px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t shrink-0 ${
               isDark
                 ? 'bg-[#0b0d14] border-white/[0.08]'
-                : 'bg-white border-black/[0.08]'
+                : 'bg-white keep-white border-black/[0.08]'
             }`}
           >
             <button
