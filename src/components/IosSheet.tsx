@@ -18,6 +18,8 @@ interface IosSheetProps {
   showGrabber?: boolean;
   overlayGrabber?: boolean;
   dark?: boolean;
+  /** Opt-in: keep light surface white even when global html.dark is active (e.g. isolated ProductionLanding theme). */
+  forceLight?: boolean;
   children: ReactNode;
 }
 
@@ -97,6 +99,7 @@ export function IosSheet({
   showGrabber = true,
   overlayGrabber = false,
   dark = false,
+  forceLight = false,
   children,
 }: IosSheetProps) {
   const dragControls = useDragControls();
@@ -307,7 +310,13 @@ export function IosSheet({
             onDragEnd={handleDragEnd}
             onPointerDown={handleSheetPointerDown}
             onClick={(e) => e.stopPropagation()}
-            className={`${dark ? 'bg-[#0b0d14] border border-white/12 text-zinc-100' : 'bg-white keep-white text-[#0f1117]'} w-full ${maxWidthClass} rounded-t-[24px] sm:rounded-[22px] max-h-[90vh] pb-[84px] -mb-[84px] sm:pb-0 sm:mb-0 flex flex-col overflow-hidden relative ios-shadow-float touch-auto`}
+            className={`${
+              dark
+                ? 'bg-[#0b0d14] border border-white/12 text-zinc-100'
+                : forceLight
+                  ? 'bg-white keep-white text-[#0f1117]'
+                  : 'bg-white'
+            } w-full ${maxWidthClass} rounded-t-[24px] sm:rounded-[22px] max-h-[90vh] pb-[84px] -mb-[84px] sm:pb-0 sm:mb-0 flex flex-col overflow-hidden relative ios-shadow-float touch-auto`}
           >
             {showGrabber && (
               <div

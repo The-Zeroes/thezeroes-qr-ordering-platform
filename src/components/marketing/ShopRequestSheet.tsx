@@ -100,6 +100,7 @@ export function ShopRequestSheet({ open, isDark, lang, onClose }: ShopRequestShe
       onClose={resetAndClose}
       ariaLabel={submittedId ? 'Request Received' : 'Request Your Shop'}
       dark={isDark}
+      forceLight={!isDark}
       maxWidthClass="sm:max-w-lg"
     >
       {/* Header */}
