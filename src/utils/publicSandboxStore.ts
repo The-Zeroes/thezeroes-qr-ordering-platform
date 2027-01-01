@@ -661,6 +661,9 @@ function buildPublicMenuResponse(locationType: ServiceLocationType, deviceId: st
       (r) => r.tableId === table.id && r.status === 'pending',
     ) ?? null;
 
+  const latestReq =
+    db.tableAccessRequests.find((r) => r.tableId === table.id) ?? null;
+
   const ordersForTable = db.orders.filter(
     (o) => o.tableId === table.id && o.status !== 'served' && o.status !== 'cancelled',
   );
@@ -697,19 +700,16 @@ function buildPublicMenuResponse(locationType: ServiceLocationType, deviceId: st
       hasActiveSession: Boolean(activeSession),
       sessionId: activeSession?.id ?? null,
       verified: isVerified,
-      activePin: activeSession?.code ?? null,
-      pendingRequestId: pendingReq?.id ?? null,
-      pendingRequestStatus: pendingReq?.status ?? null,
-      pinCode: pendingReq?.pinCode ?? activeSession?.code ?? null,
-      billRequested: db.tableRequests.some(
-        (r) => r.tableId === table.id && String(r.type) === 'request_bill' && r.status === 'open',
-      ),
+      code: activeSession?.code ?? null,
+      tableAccessToken: isVerified ? `sb-tat-${activeSession?.id ?? table.id}` : null,
+      lockedOut: false,
+      attemptsRemaining: 3,
+      latestRequest: latestReq ?? pendingReq,
     },
     categories: db.categories,
     menuItems: db.menuItems,
     orders: ordersForTable,
-    activeRequests: db.tableRequests.filter((r) => r.tableId === table.id && r.status === 'open'),
-    isSandbox: true,
+    openRequests: db.tableRequests.filter((r) => r.tableId === table.id && r.status === 'open'),
   };
 }
 
