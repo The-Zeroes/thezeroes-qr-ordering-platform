@@ -10,6 +10,7 @@ import {
   QrCode,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   UtensilsCrossed,
   Wallet,
 } from 'lucide-react';
@@ -377,6 +378,14 @@ export function PortalLanding({
                   <Smartphone className="w-4 h-4" />
                   Open Guest {resolvedLocationTab === 'room' ? 'Room' : 'Table'} Menu
                   <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/sandbox')}
+                  className="h-12 px-6 bg-white/10 hover:bg-white/15 text-white border border-white/15 text-[15px] font-semibold rounded-full inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ios-press"
+                >
+                  <Sparkles className="w-4 h-4 text-[#64B5FF]" />
+                  Try Live Sandbox
                 </button>
                 <button
                   type="button"

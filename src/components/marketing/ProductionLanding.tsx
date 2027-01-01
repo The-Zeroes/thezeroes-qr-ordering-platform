@@ -52,6 +52,7 @@ const COPY = {
     tryShop: 'Try Shop',
     requestShop: 'Request My Shop',
     scanQr: 'Scan Table QR',
+    trySandbox: 'Try Live Sandbox',
     worksWith: 'Works with your existing counters and printers',
     netOnTitle: 'WiFi / Data On · Normal flow',
     netOnDesc: 'Kitchen slips print right away and online payments go through.',
@@ -80,6 +81,7 @@ const COPY = {
     tryShop: 'පිවිසෙන්න',
     requestShop: 'කඩය ඉල්ලන්න',
     scanQr: 'QR ස්කෑන්',
+    trySandbox: 'සජීවී පෙරහුරුව',
     worksWith: 'ඔබේ දැනට ඇති කවුන්ටර සහ ප්‍රින්ටර සමඟ ක්‍රියා කරයි',
     netOnTitle: 'WiFi / Data ඇත · සාමාන්‍ය ක්‍රියාවලිය',
     netOnDesc: 'කුස්සියේ ස්ලිප් එසැණින් ප්‍රින්ට් වන අතර ඔන්ලයින් ගෙවීම් ක්‍රියාත්මක වේ.',
@@ -566,6 +568,17 @@ export function ProductionLanding({
                   className="min-h-[42px] px-4.5 py-2 rounded-[8px] hover:opacity-90 text-white text-xs sm:text-sm font-medium transition-opacity cursor-pointer ios-press"
                 >
                   {t.requestShop}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/sandbox')}
+                  className={`min-h-[42px] px-4.5 py-2 rounded-[8px] border text-xs sm:text-sm font-medium transition-colors cursor-pointer ios-press ${
+                    isDark
+                      ? 'bg-[#0b0d14]/90 hover:bg-[#121624] border-white/15 text-zinc-200'
+                      : 'bg-white keep-white hover:bg-[#ededf6] border-black/12 text-[#0f1117]'
+                  }`}
+                >
+                  {t.trySandbox}
                 </button>
                 <button
                   type="button"

@@ -11,7 +11,9 @@ import { SecuredZReportPage } from './components/ReportPreview';
 import { GuestMenuView } from './components/GuestMenuView';
 import { KitchenDashboard } from './components/KitchenDashboard';
 import { LoginModal } from './components/LoginModal';
+import { NotFoundPage } from './components/NotFoundPage';
 import { PortalLanding } from './components/PortalLanding';
+import { PublicSandboxPreview } from './components/PublicSandboxPreview';
 import { RestaurantAdmin } from './components/RestaurantAdmin';
 import { ReservationPassView } from './components/ReservationPassView';
 import { SuperAdminConsole } from './components/SuperAdminConsole';
@@ -549,6 +551,15 @@ export default function App() {
     if (reservationPassMatch) {
       return <ReservationPassView token={decodeURIComponent(reservationPassMatch[1])} />;
     }
+    if (pathname === '/sandbox' || pathname === '/sandbox/') {
+      return (
+        <PublicSandboxPreview
+          onNavigate={navigate}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+        />
+      );
+    }
     if (pathname === '/scan' || pathname === '/menu' || pathname === '/menu/') {
       return (
         <TelegramQrScanner
@@ -808,18 +819,22 @@ export default function App() {
       );
     }
 
-    return (
-      <PortalLanding
-        session={session}
-        demoMode={platformStatus.demoMode}
-        business={platformStatus.business}
-        onNavigate={navigate}
-        onLogout={handleLogout}
-        onQuickDemoLogin={(email, password, targetPath) =>
-          performLogin(email, password, targetPath)
-        }
-      />
-    );
+    if (pathname === '/' || pathname === '') {
+      return (
+        <PortalLanding
+          session={session}
+          demoMode={platformStatus.demoMode}
+          business={platformStatus.business}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+          onQuickDemoLogin={(email, password, targetPath) =>
+            performLogin(email, password, targetPath)
+          }
+        />
+      );
+    }
+
+    return <NotFoundPage path={pathname} onNavigate={navigate} />;
   };
 
   return (
