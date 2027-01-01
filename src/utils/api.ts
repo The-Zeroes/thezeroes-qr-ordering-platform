@@ -32,6 +32,35 @@ export function resolveApiUrl(path: string): string {
   return `${base}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
+export type SandboxApiInterceptor = (
+  path: string,
+  options: { method?: string; body?: unknown; token?: string | null },
+) => Promise<unknown>;
+
+type SandboxWsListener = (event: WsEvent) => void;
+
+let activeSandboxInterceptor: SandboxApiInterceptor | null = null;
+let sandboxSocketMode = false;
+const sandboxWsListeners = new Set<SandboxWsListener>();
+
+export function setSandboxApiInterceptor(interceptor: SandboxApiInterceptor | null): void {
+  activeSandboxInterceptor = interceptor;
+}
+
+export function setSandboxSocketMode(enabled: boolean): void {
+  sandboxSocketMode = enabled;
+}
+
+export function emitSandboxWsEvent(event: WsEvent): void {
+  for (const listener of Array.from(sandboxWsListeners)) {
+    try {
+      listener(event);
+    } catch {
+      // ignore subscriber errors
+    }
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: {
@@ -40,6 +69,9 @@ export async function apiRequest<T>(
     token?: string | null;
   } = {},
 ): Promise<T> {
+  if (activeSandboxInterceptor) {
+    return (await activeSandboxInterceptor(path, options)) as T;
+  }
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -104,6 +136,21 @@ export function useRestaurantSocket(
 
   useEffect(() => {
     if (!subscription || !modeKey) return;
+
+    if (sandboxSocketMode) {
+      const listener: SandboxWsListener = (event) => {
+        onEventRef.current(event);
+      };
+      sandboxWsListeners.add(listener);
+      // Deliver an immediate synthetic connected event
+      onEventRef.current({
+        type: 'connected',
+        payload: { scope: 'public_sandbox', serverTime: new Date().toISOString() },
+      });
+      return () => {
+        sandboxWsListeners.delete(listener);
+      };
+    }
 
     let closed = false;
     let ws: WebSocket | null = null;
